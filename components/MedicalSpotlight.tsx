@@ -46,14 +46,14 @@ export function MedicalSpotlight() {
             <div className="mt-4 space-y-2 text-sm font-medium text-cye-ink/75">
               <p className="flex items-center gap-2">
                 <CalendarDays className="h-4 w-4 text-cye-orange" aria-hidden />
-                {EVENT.date}
+                {EVENT.date} · {MEDICAL_CONFERENCE.time}
               </p>
               <p className="flex items-center gap-2">
                 <MapPin className="h-4 w-4 text-cye-orange" aria-hidden />
                 {EVENT.venue}, {EVENT.city}
               </p>
             </div>
-            <p className="mt-4 text-sm text-cye-ink/65">Register to confirm your seat. Confirmed participants receive their Medical Conference pass by email.</p>
+            <p className="mt-4 text-sm text-cye-ink/65">Register to confirm your seat. All attendees receive a Certificate of Attendance.</p>
             <Button href="/medical-conference" className="mt-6 w-full">
               Register for your seat
             </Button>

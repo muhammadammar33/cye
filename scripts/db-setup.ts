@@ -4,7 +4,7 @@
  * Skips quietly when DATABASE_URL is not set.
  */
 import bcrypt from "bcryptjs";
-import { and, count, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, count, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
@@ -651,6 +651,14 @@ async function applyPatches(db: Db) {
     await db.update(s.competitions).set({ focalName: "Zoraiz Rayyan", focalPhone: "+92 312 7632448 / +92 312 7197511" }).where(byName("AI Challenge"));
     applied.add("2026-11-ai-focal");
     console.log("[db-setup] applied patch 2026-11-ai-focal");
+  }
+
+  if (!applied.has("2026-11-close-hidden-competitions")) {
+    // Hidden competitions now stay on the website with registration closed, so their data stays in Prize
+    // recovery. Business Innovation stays hidden: it was merged into Pitch Your Idea, not closed.
+    await db.update(s.competitions).set({ active: true, registrationClosed: true }).where(and(eq(s.competitions.active, false), ne(s.competitions.name, "Business Innovation")));
+    applied.add("2026-11-close-hidden-competitions");
+    console.log("[db-setup] applied patch 2026-11-close-hidden-competitions");
   }
 
   if (!applied.has("2026-10-remove-debate")) {
