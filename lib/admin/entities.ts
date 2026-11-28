@@ -48,6 +48,7 @@ export const ENTITIES = {
       { name: "prize2", label: "2nd prize", kind: "text" },
       { name: "prize3", label: "3rd prize", kind: "text" },
       { name: "onSpot", label: "On-spot registration only", kind: "checkbox", help: "Entries are taken on event day. The card shows a note instead of Register, and online registration is refused." },
+      { name: "registrationClosed", label: "Registration closed", kind: "checkbox", help: "Keeps the competition on the website but shows \"Registration closed\" on its card and refuses new registrations. Use this instead of hiding it, so its data stays in Prize recovery." },
       { name: "preEvent", label: "Has campus pre-event", kind: "checkbox", help: "Teams are shortlisted at campus pre-events. Competitor passes are only sent once a team is marked Qualified (Admin > Pre-events)." },
       order,
       active,
