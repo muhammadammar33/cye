@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText, MapPin, Phone, Trophy, Users, Wallet } from "lucide-react";
+import { FileText, Lock, MapPin, Phone, Trophy, Users, Wallet } from "lucide-react";
 import { useState } from "react";
 import { EVENT, VERTICALS } from "@/data/event";
 import type { Competition } from "@/lib/content";
@@ -159,7 +159,13 @@ export function CompetitionCatalog({ competitions, onSelect, nearMinimum = [] }:
                   </div>
                 ) : null}
               </dl>
-              {item.onSpot ? (
+              {item.registrationClosed ? (
+                // Stays on the website but no longer takes entries.
+                <p className="mt-5 flex min-h-12 w-full items-center justify-center gap-1.5 rounded-full border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-2 text-center text-xs font-bold uppercase leading-snug tracking-wide text-slate-500">
+                  <Lock className="h-4 w-4 shrink-0" aria-hidden />
+                  Registration closed
+                </p>
+              ) : item.onSpot ? (
                 // No online registration: entries are taken at the venue on event day.
                 <p className="mt-5 flex min-h-12 w-full items-center justify-center gap-1.5 rounded-full border-2 border-dashed border-cye-orange/50 bg-cye-orange/5 px-4 py-2 text-center text-xs font-bold uppercase leading-snug tracking-wide text-cye-orange">
                   <MapPin className="h-4 w-4 shrink-0" aria-hidden />

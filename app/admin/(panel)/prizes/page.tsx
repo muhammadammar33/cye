@@ -14,7 +14,8 @@ const pct = (part: number, whole: number) => (whole ? Math.round((part / whole) 
 export default async function PrizeRecoveryPage() {
   const db = requireDb();
   const [comps, regs] = await Promise.all([
-    db.select().from(s.competitions).where(eq(s.competitions.active, true)).orderBy(asc(s.competitions.sortOrder), asc(s.competitions.id)),
+    // Every competition, so closed or hidden ones with registrations still appear (filtered below).
+    db.select().from(s.competitions).orderBy(asc(s.competitions.sortOrder), asc(s.competitions.id)),
     db
       .select({ subject: s.submissions.subject, data: s.submissions.data, payment: s.submissions.paymentStatus })
       .from(s.submissions)
@@ -29,8 +30,9 @@ export default async function PrizeRecoveryPage() {
       const collected = mine.reduce((n, r) => n + feeOf(r), 0);
       const paidRegs = mine.filter((r) => r.payment === "Confirmed");
       const paid = paidRegs.reduce((n, r) => n + feeOf(r), 0);
-      return { name: c.name, onSpot: c.onSpot, fee: c.fee, pool, count: mine.length, collected, paidCount: paidRegs.length, paid, share: pct(collected, pool), paidShare: pct(paid, pool) };
+      return { name: c.name, onSpot: c.onSpot, active: c.active, registrationClosed: c.registrationClosed, fee: c.fee, pool, count: mine.length, collected, paidCount: paidRegs.length, paid, share: pct(collected, pool), paidShare: pct(paid, pool) };
     })
+    .filter((r) => r.active || r.count > 0)
     .sort((a, b) => (b.pool ? 1 : 0) - (a.pool ? 1 : 0) || b.share - a.share);
 
   const withPool = rows.filter((r) => r.pool);
@@ -82,6 +84,8 @@ export default async function PrizeRecoveryPage() {
                   <span className="block text-xs text-slate-500">
                     {r.fee}
                     {r.onSpot ? " · on-spot registration" : ""}
+                    {r.registrationClosed ? " · registration closed" : ""}
+                    {!r.active ? " · hidden" : ""}
                   </span>
                 </td>
                 <td className="px-4 py-3 text-right">{r.pool ? pkr(r.pool) : <span className="text-slate-400">No prizes set</span>}</td>

@@ -1,0 +1,1 @@
+ALTER TABLE "competitions" ADD COLUMN "registration_closed" boolean DEFAULT false NOT NULL;

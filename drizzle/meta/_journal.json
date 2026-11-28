@@ -134,6 +134,13 @@
       "when": 1795453241542,
       "tag": "0018_membership",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795877225164,
+      "tag": "0019_registration_closed",
+      "breakpoints": true
     }
   ]
 }

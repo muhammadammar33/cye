@@ -100,6 +100,8 @@ export const competitions = pgTable("competitions", {
   preEvent: boolean("pre_event").default(false).notNull(),
   /** Entries are taken on the spot on event day: no online registration (the card shows a note instead). */
   onSpot: boolean("on_spot").default(false).notNull(),
+  /** Registration is closed: the competition stays on the website but shows "Registration closed" and takes no new entries. */
+  registrationClosed: boolean("registration_closed").default(false).notNull(),
   ...content,
 });
 
