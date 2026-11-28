@@ -472,16 +472,21 @@ export const LAWYERS_CONFERENCE = {
  * a seat; approved participants get a pass. Guests are added to `guests` once confirmed.
  */
 export const MEDICAL_CONFERENCE = {
-  topic: "Medicine, Research and the Future of Healthcare in Pakistan",
+  topic: "When Every Second Counts: An Approach to Basic Life Support",
   /** The topic shown as a headline and a subtitle underneath. */
-  headline: "Medical Conference",
-  subtitle: "Medicine, Research and the Future of Healthcare",
+  headline: "When Every Second Counts",
+  subtitle: "An Approach to Basic Life Support",
   about:
-    "A panel of doctors, researchers and healthcare leaders discusses the challenges and opportunities shaping healthcare in Pakistan, from medical education and research to patient care and innovation. Open to medical students, doctors and young people from every field, it includes an interactive Q&A with the speakers.",
-  format: "Panel Discussion",
+    "A 90-minute hands-on session for medical students on recognizing cardiac arrest, performing adult CPR, and using an automated external defibrillator (AED). All attendees receive a Certificate of Attendance.",
+  format: "Hands-on Session",
+  /** Session time on the event day (Pakistan time). */
+  time: "1:30 pm",
+  /** Shown on the page and the pass note. */
+  organizer: "Capital Critical Care Skills Development Initiative",
+  certificate: "All attendees receive a Certificate of Attendance.",
   /** Auditorium seats; registration closes by itself once this many registrations are in (rejected ones don't count). */
   capacity: 150,
-  guests: [] as { name: string; role: string }[],
+  guests: [{ name: "Dr. Fazal Rabbi", role: "Consultant Intensivist & Head of the Department of Critical Care Medicine, Capital Hospital, Islamabad" }] as { name: string; role: string }[],
   statuses: ["Medical student", "Doctor / healthcare professional", "Student / professional (other field)"] as const,
 };
 

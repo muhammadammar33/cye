@@ -1,4 +1,4 @@
-import { CalendarDays, MapPin, Mic2, Stethoscope, Users } from "lucide-react";
+import { Award, CalendarDays, Clock, MapPin, Mic2, Stethoscope, Users } from "lucide-react";
 import { EVENT, GENDERS, MEDICAL_CONFERENCE } from "@/data/event";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { ClosedNotice } from "@/components/ui/ClosedNotice";
@@ -19,7 +19,7 @@ export async function MedicalConference() {
           <Breadcrumbs current="Medical Conference" />
           <div className="mx-auto max-w-5xl text-center">
             <p className="font-heading text-xs font-bold uppercase tracking-[0.28em] text-cye-orange">
-              {MEDICAL_CONFERENCE.format} · Free Entry
+              {MEDICAL_CONFERENCE.format} · {MEDICAL_CONFERENCE.time} · Free Entry
             </p>
             {/* Each line stays on one line: the size follows the width of this box (container query units). */}
             <h1 className="@container mt-3 font-heading font-black uppercase text-cye-blue">
@@ -35,7 +35,7 @@ export async function MedicalConference() {
             <div className="rounded-3xl border border-cye-blue/10 bg-white p-6 shadow-card sm:p-7">
               <h3 className="flex items-center gap-2 font-heading text-sm font-bold uppercase tracking-wider text-cye-blue">
                 <Mic2 className="h-4 w-4 text-cye-orange" aria-hidden />
-                Expected guests
+                {MEDICAL_CONFERENCE.guests.length === 1 ? "Guest speaker" : "Expected guests"}
               </h3>
               {MEDICAL_CONFERENCE.guests.length === 0 ? (
                 <p className="mt-4 text-sm text-cye-ink/65">The speakers will be announced soon.</p>
@@ -60,13 +60,22 @@ export async function MedicalConference() {
                 {EVENT.date}
               </p>
               <p className="flex items-center gap-2">
+                <Clock className="h-4 w-4 text-cye-orange" aria-hidden />
+                {MEDICAL_CONFERENCE.time}
+              </p>
+              <p className="flex items-center gap-2">
                 <MapPin className="h-4 w-4 text-cye-orange" aria-hidden />
                 {EVENT.venue}, {EVENT.city}
               </p>
-              <p className="flex items-center gap-2">
-                <Users className="h-4 w-4 text-cye-orange" aria-hidden />
-                Open to medical students, doctors and young people from every field · free entry
+              <p className="flex items-start gap-2">
+                <Users className="mt-0.5 h-4 w-4 shrink-0 text-cye-orange" aria-hidden />
+                For medical students · hands-on CPR &amp; AED training · free entry
               </p>
+              <p className="flex items-start gap-2 font-semibold text-cye-blue">
+                <Award className="mt-0.5 h-4 w-4 shrink-0 text-cye-orange" aria-hidden />
+                {MEDICAL_CONFERENCE.certificate}
+              </p>
+              <p className="pt-1 text-xs text-cye-ink/55">Organized by {MEDICAL_CONFERENCE.organizer}</p>
             </div>
           </FadeIn>
           <FadeIn delay={0.08} className="rounded-3xl border border-white/80 bg-white p-6 shadow-card sm:p-8">
