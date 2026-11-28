@@ -2,6 +2,7 @@ import { and, asc, eq, notInArray } from "drizzle-orm";
 import Link from "next/link";
 import { PageHeader } from "@/components/admin/StatusBadge";
 import { requireDb, schema as s } from "@/lib/db";
+import { choiceFor } from "@/lib/competitionOptions";
 
 const amount = (v: unknown) => Number(String(v ?? "").replace(/[^\d]/g, "")) || 0;
 const pkr = (n: number) => `PKR ${n.toLocaleString("en-US")}`;
@@ -23,14 +24,27 @@ export default async function PrizeRecoveryPage() {
   ]);
 
   const rows = comps
-    .map((c) => {
+    .flatMap((c) => {
       const pool = [c.prize1, c.prize2, c.prize3].reduce((n, p) => n + amount(p), 0);
       const mine = regs.filter((r) => r.subject === c.name);
       const feeOf = (r: (typeof regs)[number]) => amount((r.data as Record<string, unknown>).fee) || amount(c.fee);
-      const collected = mine.reduce((n, r) => n + feeOf(r), 0);
-      const paidRegs = mine.filter((r) => r.payment === "Confirmed");
-      const paid = paidRegs.reduce((n, r) => n + feeOf(r), 0);
-      return { name: c.name, onSpot: c.onSpot, active: c.active, registrationClosed: c.registrationClosed, fee: c.fee, pool, count: mine.length, collected, paidCount: paidRegs.length, paid, share: pct(collected, pool), paidShare: pct(paid, pool) };
+      const base = { link: c.name, onSpot: c.onSpot, active: c.active, registrationClosed: c.registrationClosed, fee: c.fee };
+      const makeRow = (name: string, subset: typeof regs, poolVal: number) => {
+        const collected = subset.reduce((n, r) => n + feeOf(r), 0);
+        const paidRegs = subset.filter((r) => r.payment === "Confirmed");
+        const paid = paidRegs.reduce((n, r) => n + feeOf(r), 0);
+        return { name, ...base, pool: poolVal, count: subset.length, collected, paidCount: paidRegs.length, paid, share: pct(collected, poolVal), paidShare: pct(paid, poolVal) };
+      };
+      // Speech and Arts award prizes separately per category (English/Urdu, Painting/Urdu Calligraphy): one row each,
+      // with the full prize pool. Registrations whose category is missing or old go in a separate "Other" row.
+      const choice = choiceFor(c.name);
+      if (!choice) return [makeRow(c.name, mine, pool)];
+      const field = choice.field;
+      const catOf = (r: (typeof regs)[number]) => String((r.data as Record<string, unknown>)[field] ?? "");
+      const catRows = choice.options.map((opt) => makeRow(`${c.name} — ${opt}`, mine.filter((r) => catOf(r) === opt), pool));
+      const other = mine.filter((r) => !(choice.options as readonly string[]).includes(catOf(r)));
+      if (other.length) catRows.push(makeRow(`${c.name} — Other`, other, pool));
+      return catRows;
     })
     .filter((r) => r.active || r.count > 0)
     .sort((a, b) => (b.pool ? 1 : 0) - (a.pool ? 1 : 0) || b.share - a.share);
@@ -78,7 +92,7 @@ export default async function PrizeRecoveryPage() {
             {rows.map((r) => (
               <tr key={r.name} className="hover:bg-slate-50">
                 <td className="px-4 py-3">
-                  <Link href={`/admin/submissions?comp=${encodeURIComponent(r.name)}`} className="font-semibold text-cye-blue hover:underline">
+                  <Link href={`/admin/submissions?comp=${encodeURIComponent(r.link)}`} className="font-semibold text-cye-blue hover:underline">
                     {r.name}
                   </Link>
                   <span className="block text-xs text-slate-500">
