@@ -10,6 +10,7 @@ import { FadeIn } from "@/components/ui/FadeIn";
 import { cn } from "@/lib/cn";
 import { focalsOf } from "@/lib/focals";
 import { minRegistrations } from "@/lib/minRegistrations";
+import { choiceFor } from "@/lib/competitionOptions";
 import { phoneList, whatsappLink } from "@/lib/phone";
 
 const PLACES = ["1st", "2nd", "3rd"];
@@ -127,6 +128,11 @@ export function CompetitionCatalog({ competitions, onSelect, nearMinimum = [] }:
                         <span>
                           Prizes are based on a minimum of {minRegistrations(item.prizes, item.fee)} registrations. With more or fewer registrations, prizes may go up or down accordingly.
                         </span>
+                      </p>
+                    ) : null}
+                    {choiceFor(item.name) ? (
+                      <p className="mt-2 text-[11px] font-medium leading-snug text-cye-ink/60">
+                        Awarded separately for each category: {choiceFor(item.name)!.options.join(" and ")}.
                       </p>
                     ) : null}
                   </div>

@@ -405,6 +405,9 @@ export const FOCAL_PERSONS = {
  * Focal persons who still need event passes but are not shown on the website (Talent Fiesta was removed from
  * the site at the organizers' request). Only used for the name list in Admin > Passes.
  */
+/** Project Exhibition prize money (1st, 2nd, 3rd), shown on /projects. */
+export const PROJECT_EXHIBITION_PRIZES = ["PKR 30,000", "PKR 20,000", "PKR 10,000"] as const;
+
 export const PASS_ONLY_FOCAL_PERSONS = [{ title: "Talent Fiesta", name: "Raja Dihyah", phone: "+92 331 5096645" }];
 
 export const CONTACTS = [
