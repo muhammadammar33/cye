@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, FileText, Gauge, Gavel, History, Inbox, ListChecks, LogOut, Monitor, PiggyBank, ScanLine, Settings, Ticket, TicketPercent, Users } from "lucide-react";
+import { ExternalLink, FileText, Gauge, Gavel, History, Inbox, ListChecks, LogOut, Mails, Monitor, PiggyBank, ScanLine, Settings, Ticket, TicketPercent, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { logout } from "@/app/admin/actions";
@@ -11,6 +11,7 @@ const MAIN = [
   { href: "/admin/submissions", label: "Submissions", icon: Inbox },
   { href: "/admin/pre-events", label: "Pre-events", icon: ListChecks },
   { href: "/admin/judges", label: "Judge emails", icon: Gavel },
+  { href: "/admin/outbox", label: "Email outbox", icon: Mails },
   { href: "/admin/coupons", label: "Coupons", icon: TicketPercent },
   { href: "/admin/prizes", label: "Prize recovery", icon: PiggyBank },
   { href: "/admin/passes", label: "Passes", icon: Ticket },
@@ -18,7 +19,7 @@ const MAIN = [
   { href: "/admin/attendance", label: "Live attendance", icon: Monitor },
 ];
 
-export function AdminNav({ content, name, newCount }: { content: { key: string; label: string }[]; name: string; newCount: number }) {
+export function AdminNav({ content, name, newCount, pendingEmails }: { content: { key: string; label: string }[]; name: string; newCount: number; pendingEmails: number }) {
   const pathname = usePathname();
   const isActive = (href: string, exact?: boolean) => (exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
   const link = (href: string, active: boolean) =>
@@ -32,6 +33,9 @@ export function AdminNav({ content, name, newCount }: { content: { key: string; 
           {label}
           {href === "/admin/submissions" && newCount > 0 ? (
             <span className="ml-auto rounded-full bg-cye-orange px-2 py-0.5 text-[11px] font-bold text-white">{newCount}</span>
+          ) : null}
+          {href === "/admin/outbox" && pendingEmails > 0 ? (
+            <span className="ml-auto rounded-full bg-cye-orange px-2 py-0.5 text-[11px] font-bold text-white">{pendingEmails}</span>
           ) : null}
         </Link>
       ))}

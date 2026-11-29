@@ -133,7 +133,9 @@ export async function emailPasses(list: Pass[], origin: string) {
         subject: `Your ${PASS_CATEGORIES[p.category as PassCategory]?.label ?? "event"} pass | Capital Youth Expo 2026`,
         html: passEmail(ctx, p),
         replyTo: settings.inboxes.info,
+        passIds: [p.id],
       })),
+      { kind: "pass", label: `${chunk.length} event pass${chunk.length === 1 ? "" : "es"}` },
     );
     if (ok) {
       await requireDb().update(s.passes).set({ emailedAt: new Date() }).where(inArray(s.passes.id, chunk.map((p) => p.id)));

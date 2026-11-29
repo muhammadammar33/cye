@@ -39,12 +39,16 @@ export async function sendConfirmation(sub: Submission, origin: string): Promise
           slipReceived: Boolean(d.paymentSlip),
         }
       : undefined;
-  const sent = await sendEmail({
-    to: sub.email,
-    subject: `${kind} received | Capital Youth Expo 2026`,
-    html: confirmationEmail({ origin, social: settings.social_links }, sub.type, sub.name, kind, sub.subject ?? "", payment, focalFor(sub.type, sub.subject, competitions)),
-    replyTo: settings.inboxes[INBOX[sub.type]],
-  });
+  const sent = await sendEmail(
+    {
+      to: sub.email,
+      subject: `${kind} received | Capital Youth Expo 2026`,
+      html: confirmationEmail({ origin, social: settings.social_links }, sub.type, sub.name, kind, sub.subject ?? "", payment, focalFor(sub.type, sub.subject, competitions)),
+      replyTo: settings.inboxes[INBOX[sub.type]],
+      confirmSubmissionId: sub.id,
+    },
+    { kind: "confirmation", label: `Confirmation · ${kind} · ${sub.name}` },
+  );
   if (sent) {
     await requireDb()
       .update(s.submissions)

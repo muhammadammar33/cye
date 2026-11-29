@@ -130,7 +130,9 @@ export async function applyPreEventResults(issuedBy: string) {
         subject: p.apology ? "An apology and your Visitor pass | Capital Youth Expo 2026" : "Your pre-event result and Visitor pass | Capital Youth Expo 2026",
         html: preEventEmail(ctx, { name: p.name, competition: p.competition, reason: p.reason, apology: p.apology, pass: pass }),
         replyTo: settings.inboxes.competitions,
+        passIds: [pass.id],
       })),
+      { kind: "pre-event", label: `${chunk.length} pre-event result${chunk.length === 1 ? "" : "s"}` },
     );
     if (ok) {
       await db.update(s.passes).set({ emailedAt: new Date() }).where(inArray(s.passes.id, chunk.map((c) => c.pass.id)));
