@@ -1,7 +1,7 @@
 "use server";
 
 import bcrypt from "bcryptjs";
-import { and, count, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, count, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -20,10 +20,12 @@ import { member as memberSchema } from "@/lib/submissions";
 import { parseFilters, whereFor } from "@/lib/admin/submissionQuery";
 import { GENDERS } from "@/data/event";
 import { logActivity } from "@/lib/admin/log";
-import { deliverEmail, deliverEmailBatch, judgeEmail, sendEmail } from "@/lib/email";
+import { bulkEmail, deliverEmail, deliverEmailBatch, judgeEmail, queueEmails, sendEmail } from "@/lib/email";
 import { sendConfirmation } from "@/lib/confirmation";
 import { focalsOf } from "@/lib/focals";
 import { fillJudgeTemplate, splitEmails } from "@/lib/judgeEmail";
+import { fixEmailTypo, parseRecipients } from "@/lib/bulkEmail";
+import { VOLUNTEER_ROLES } from "@/data/event";
 import { emailPasses, holdersFor, issueForSubmissions, issueManualPass, passByToken, passOrigin, revokeForSubmissions } from "@/lib/passes";
 import { MANUAL_PASS_CATEGORIES, PASS_CATEGORIES, PASS_FOR_TYPE, type PassCategory } from "@/lib/passCategories";
 
@@ -847,6 +849,57 @@ export async function sendJudgeEmail(_prev: ActionState, form: FormData): Promis
   return sent ? { ok: `Queued for ${judge} (${to})${cc.length ? `, cc ${cc.join(", ")}` : ""}. Approve it in Email outbox to send.` } : { error: "Could not queue the email. Try again." };
 }
 
+
+/* ------------------------------ bulk email ------------------------------ */
+
+/** Collects the recipient list for a bulk email: website volunteers by role, or a pasted/uploaded list. */
+async function bulkRecipients(form: FormData) {
+  const mode = String(form.get("mode") ?? "list");
+  if (mode === "role") {
+    const role = String(form.get("role") ?? "");
+    if (!VOLUNTEER_ROLES.some((r) => r.name === role)) return { error: "Choose a volunteer role." as const };
+    const includeArchived = form.get("includeArchived") === "on";
+    const skip = includeArchived ? ["rejected"] : ["rejected", "archived"];
+    const rows = await requireDb()
+      .select({ email: s.submissions.email })
+      .from(s.submissions)
+      .where(and(eq(s.submissions.type, "volunteer"), eq(s.submissions.subject, role), notInArray(s.submissions.status, skip as SubmissionStatus[])));
+    const seen = new Set<string>();
+    const valid: string[] = [];
+    for (const r of rows) {
+      const e = fixEmailTypo(r.email);
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && !seen.has(e)) {
+        seen.add(e);
+        valid.push(e);
+      }
+    }
+    return { recipients: valid, label: `${role} volunteers` as string };
+  }
+  const parsed = parseRecipients(String(form.get("recipients") ?? ""));
+  if (!parsed.valid.length) return { error: "No valid email addresses in the list." as const };
+  return { recipients: parsed.valid, label: "pasted list" as string };
+}
+
+/** Queues a bulk email (one per recipient) to the outbox for approval. */
+export async function sendBulkEmail(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const me = await requireAdmin();
+  const subject = String(form.get("subject") ?? "").trim();
+  const message = String(form.get("message") ?? "").trim();
+  if (!subject || subject.length > 200) return { error: "The subject must be 1 to 200 characters." };
+  if (!message || message.length > 8000) return { error: "The message must be 1 to 8,000 characters." };
+  const r = await bulkRecipients(form);
+  if ("error" in r) return { error: r.error };
+  if (r.recipients.length > 5000) return { error: "That is more than 5,000 recipients in one send; split it up." };
+
+  const settings = await getSettings();
+  const html = bulkEmail({ origin: await passOrigin(), social: settings.social_links }, { subject, message });
+  const mails = r.recipients.map((to) => ({ to, subject, html, replyTo: settings.inboxes.info }));
+  const n = await queueEmails(mails, { kind: "bulk", label: `Bulk email · ${subject} · ${r.recipients.length} to ${r.label}` });
+  await logActivity(me, "Queued bulk email", subject, `${n} recipients (${r.label})`);
+  revalidatePath("/admin/outbox");
+  revalidatePath("/admin", "layout");
+  return { ok: `Queued ${n} email${n === 1 ? "" : "s"} to ${r.label}. Approve them in Email outbox to send.` };
+}
 
 /* ----------------------------- email outbox ----------------------------- */
 
