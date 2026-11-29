@@ -1,5 +1,5 @@
 import { desc, eq, ne } from "drizzle-orm";
-import { approveOutbox, skipOutbox } from "@/app/admin/actions";
+import { approveAllOutbox, approveOutbox, skipOutbox } from "@/app/admin/actions";
 import { formatDate, PageHeader } from "@/components/admin/StatusBadge";
 import { ConfirmForm, SubmitButton } from "@/components/admin/ui";
 import { requireDb, schema as s } from "@/lib/db";
@@ -26,6 +26,13 @@ export default async function OutboxPage() {
       <PageHeader
         title="Email outbox"
         description="Every email the website sends waits here for your approval. Preview it, then Approve to send or Skip to cancel. A batch of many emails shows one sample and is sent to all recipients on approval."
+        actions={
+          pending.length ? (
+            <ConfirmForm action={approveAllOutbox} message={`Send all ${pending.length} queued email${pending.length === 1 ? "" : "s"} now?`}>
+              <SubmitButton>Approve all ({pending.length})</SubmitButton>
+            </ConfirmForm>
+          ) : undefined
+        }
       />
 
       {batches.length === 0 ? (
