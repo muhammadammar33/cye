@@ -893,6 +893,31 @@ export async function skipOutbox(batchId: string) {
   revalidatePath("/admin", "layout");
 }
 
+/** Approves every pending email batch at once: delivers all queued emails and records the results. */
+export async function approveAllOutbox() {
+  const me = await requireAdmin();
+  const database = requireDb();
+  const rows = await database.select().from(s.emailOutbox).where(eq(s.emailOutbox.status, "pending"));
+  if (!rows.length) return;
+  let sent = 0;
+  const plain = rows.filter((r) => !r.cc?.length);
+  const withCc = rows.filter((r) => r.cc?.length);
+  for (let i = 0; i < plain.length; i += 100) {
+    const chunk = plain.slice(i, i + 100);
+    const ok = await deliverEmailBatch(chunk.map((r) => ({ to: r.recipient, subject: r.subject, html: r.html, replyTo: r.replyTo ?? undefined })));
+    await database.update(s.emailOutbox).set({ status: ok ? "sent" : "failed", sentAt: new Date(), error: ok ? null : "Delivery failed" }).where(inArray(s.emailOutbox.id, chunk.map((r) => r.id)));
+    if (ok) sent += chunk.length;
+  }
+  for (const r of withCc) {
+    const ok = await deliverEmail({ to: r.recipient, cc: r.cc ?? undefined, subject: r.subject, html: r.html, replyTo: r.replyTo ?? undefined });
+    await database.update(s.emailOutbox).set({ status: ok ? "sent" : "failed", sentAt: new Date(), error: ok ? null : "Delivery failed" }).where(eq(s.emailOutbox.id, r.id));
+    if (ok) sent++;
+  }
+  await logActivity(me, "Approved all emails", `${rows.length} queued`, `${sent} of ${rows.length} sent`);
+  revalidatePath("/admin/outbox");
+  revalidatePath("/admin", "layout");
+}
+
 /** Number of emails waiting for approval, for the nav badge. */
 export async function pendingEmailCount() {
   if (!db) return 0;
