@@ -1,4 +1,7 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
+
+import { db, schema as s } from "@/lib/db";
 import { AUDIENCE, EVENT, LAWYERS_CONFERENCE, VERTICALS } from "@/data/event";
 import type { SubmissionType } from "@/lib/db/schema";
 import type { PaymentSettings } from "@/lib/defaults";
@@ -7,6 +10,51 @@ import { boldParts } from "@/lib/judgeEmail";
 import { entryIdFor, PASS_CATEGORIES, type PassCategory } from "@/lib/passCategories";
 
 type Mail = { to: string | string[]; subject: string; html: string; replyTo?: string; cc?: string[] };
+
+/** A mail plus optional links used only to undo side-effects if it is skipped in the outbox. */
+export type QueuedMail = Mail & { passIds?: number[]; confirmSubmissionId?: number };
+export type OutboxMeta = { kind: string; label: string };
+
+/**
+ * Writes emails to the outbox as 'pending' instead of sending them: an admin approves or skips them on the Email
+ * outbox page. All emails sharing a batch are approved or skipped together. Returns how many were queued.
+ */
+export async function queueEmails(mails: QueuedMail[], meta: OutboxMeta): Promise<number> {
+  if (!mails.length) return 0;
+  if (!db) {
+    console.info(`[email] no database, could not queue ${mails.length} email(s): ${mails.map((m) => `"${m.subject}" to ${m.to}`).join("; ")}`);
+    return 0;
+  }
+  const batchId = randomUUID();
+  const rows = mails.flatMap((m) =>
+    (Array.isArray(m.to) ? m.to : [m.to]).map((to) => ({
+      batchId,
+      kind: meta.kind,
+      label: meta.label,
+      recipient: to,
+      cc: m.cc?.length ? m.cc : null,
+      subject: m.subject,
+      html: m.html,
+      replyTo: m.replyTo ?? null,
+      passIds: m.passIds?.length ? m.passIds : null,
+      confirmSubmissionId: m.confirmSubmissionId ?? null,
+    })),
+  );
+  await db.insert(s.emailOutbox).values(rows);
+  return rows.length;
+}
+
+/** Queues one email for approval. Returns true when queued. Keeps the old name so callers are unchanged. */
+export async function sendEmail(mail: QueuedMail, meta?: OutboxMeta): Promise<boolean> {
+  const n = await queueEmails([mail], meta ?? { kind: "email", label: mail.subject });
+  return n > 0;
+}
+
+/** Queues a batch of emails for approval (one outbox batch). Returns true when queued. */
+export async function sendEmailBatch(mails: QueuedMail[], meta?: OutboxMeta): Promise<boolean> {
+  const n = await queueEmails(mails, meta ?? { kind: "email", label: mails[0] ? `${mails.length} × ${mails[0].subject}` : "emails" });
+  return n > 0;
+}
 
 /** Absolute site origin for links and images in emails (the request origin, so previews work too). */
 export type EmailContext = { origin: string; social: Record<string, string> };
@@ -352,8 +400,8 @@ ${entranceTips("visitor")}
   });
 }
 
-/** Sends up to 100 emails in one Resend call. Same rules as sendEmail: never throws, false when not sent. */
-export async function sendEmailBatch(mails: Mail[]): Promise<boolean> {
+/** Delivers up to 100 emails in one Resend call (the real send, used by the Email outbox). Never throws. */
+export async function deliverEmailBatch(mails: Mail[]): Promise<boolean> {
   if (!mails.length) return true;
   const key = process.env.RESEND_API_KEY;
   if (!key) {
@@ -375,8 +423,8 @@ export async function sendEmailBatch(mails: Mail[]): Promise<boolean> {
   }
 }
 
-/** Sends through Resend when RESEND_API_KEY is set; otherwise logs and skips. Never throws. */
-export async function sendEmail(mail: Mail): Promise<boolean> {
+/** Delivers one email through Resend (the real send, used by the Email outbox). Never throws. */
+export async function deliverEmail(mail: Mail): Promise<boolean> {
   const key = process.env.RESEND_API_KEY;
   if (!key) {
     console.info(`[email] RESEND_API_KEY not set, skipped "${mail.subject}" to ${mail.to}`);

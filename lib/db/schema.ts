@@ -164,6 +164,35 @@ export const contacts = pgTable("contacts", {
   ...content,
 });
 
+/**
+ * Outgoing emails held for an admin to approve before they are actually sent. Every email the site produces is
+ * written here as 'pending'; the Email outbox page delivers (status 'sent') or skips them. Rows sharing a batchId
+ * were produced together (e.g. a bulk pass send) and are approved or skipped as one.
+ */
+export const emailOutbox = pgTable(
+  "email_outbox",
+  {
+    id: serial("id").primaryKey(),
+    batchId: text("batch_id").notNull(),
+    kind: text("kind").notNull(),
+    label: text("label").notNull(),
+    recipient: text("recipient").notNull(),
+    cc: jsonb("cc").$type<string[]>(),
+    subject: text("subject").notNull(),
+    html: text("html").notNull(),
+    replyTo: text("reply_to"),
+    /** Passes whose emailed_at is cleared if this email is skipped (so they can be re-sent). */
+    passIds: jsonb("pass_ids").$type<number[]>(),
+    /** Submission whose data.confirmationSentAt is cleared if this confirmation is skipped. */
+    confirmSubmissionId: integer("confirm_submission_id"),
+    status: text("status").default("pending").notNull(),
+    error: text("error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+  },
+  (t) => [index("email_outbox_status_idx").on(t.status), index("email_outbox_batch_idx").on(t.batchId)],
+);
+
 export const settings = pgTable("settings", {
   key: text("key").primaryKey(),
   value: jsonb("value").notNull(),

@@ -117,12 +117,15 @@ export async function createSubmission(opts: {
   const ctx = { origin: opts.origin, social: settings.social_links };
   after(async () => {
     await Promise.all([
-      sendEmail({
-        to: settings.inboxes[INBOX[type]],
-        subject: `${opts.suspected ? "[Archived, please check] " : ""}New ${kind}${opts.source ? ` (${opts.source})` : ""}: ${result.subject ?? result.name}`,
-        html: teamEmail(ctx, kind, row.id, adminUrl, { name: result.name, email: result.email, ...result.data }),
-        replyTo: result.email,
-      }),
+      sendEmail(
+        {
+          to: settings.inboxes[INBOX[type]],
+          subject: `${opts.suspected ? "[Archived, please check] " : ""}New ${kind}${opts.source ? ` (${opts.source})` : ""}: ${result.subject ?? result.name}`,
+          html: teamEmail(ctx, kind, row.id, adminUrl, { name: result.name, email: result.email, ...result.data }),
+          replyTo: result.email,
+        },
+        { kind: "team-notification", label: `Team notification · ${kind} · ${result.name}` },
+      ),
       sendConfirmation(row, opts.origin),
     ]);
   });

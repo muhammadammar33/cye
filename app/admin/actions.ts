@@ -1,7 +1,7 @@
 "use server";
 
 import bcrypt from "bcryptjs";
-import { and, count, eq, inArray, isNull } from "drizzle-orm";
+import { and, count, eq, inArray, isNull, sql } from "drizzle-orm";
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -20,7 +20,7 @@ import { member as memberSchema } from "@/lib/submissions";
 import { parseFilters, whereFor } from "@/lib/admin/submissionQuery";
 import { GENDERS } from "@/data/event";
 import { logActivity } from "@/lib/admin/log";
-import { judgeEmail, sendEmail } from "@/lib/email";
+import { deliverEmail, deliverEmailBatch, judgeEmail, sendEmail } from "@/lib/email";
 import { sendConfirmation } from "@/lib/confirmation";
 import { focalsOf } from "@/lib/focals";
 import { fillJudgeTemplate, splitEmails } from "@/lib/judgeEmail";
@@ -840,8 +840,62 @@ export async function sendJudgeEmail(_prev: ActionState, form: FormData): Promis
     { origin: await passOrigin(), social: settings.social_links },
     { subject, message: fillJudgeTemplate(messageTpl, vars, true), competition: comp.name, rulebook: comp.rulebook, focals },
   );
-  const sent = await sendEmail({ to, cc, subject, html, replyTo: settings.inboxes.competitions });
-  await logActivity(me, sent ? "Emailed judge" : "Judge email failed", comp.name, `${judge} <${to}>: ${subject}${cc.length ? ` (cc ${cc.join(", ")})` : ""}`);
+  const sent = await sendEmail({ to, cc, subject, html, replyTo: settings.inboxes.competitions }, { kind: "judge", label: `Judge invitation · ${comp.name} · ${judge}` });
+  await logActivity(me, "Queued judge email", comp.name, `${judge} <${to}>: ${subject}${cc.length ? ` (cc ${cc.join(", ")})` : ""}`);
   revalidatePath("/admin/judges");
-  return sent ? { ok: `Sent to ${judge} (${to})${cc.length ? `, cc ${cc.join(", ")}` : ""}.` } : { error: `The email to ${to} could not be sent. Check the address and try again.` };
+  revalidatePath("/admin/outbox");
+  return sent ? { ok: `Queued for ${judge} (${to})${cc.length ? `, cc ${cc.join(", ")}` : ""}. Approve it in Email outbox to send.` } : { error: "Could not queue the email. Try again." };
+}
+
+
+/* ----------------------------- email outbox ----------------------------- */
+
+/** Approves a queued email batch: delivers each pending email through Resend and records the result. */
+export async function approveOutbox(batchId: string) {
+  const me = await requireAdmin();
+  const database = requireDb();
+  const rows = await database.select().from(s.emailOutbox).where(and(eq(s.emailOutbox.batchId, batchId), eq(s.emailOutbox.status, "pending")));
+  if (!rows.length) return;
+  let sent = 0;
+  // Rows with CC go one at a time; the rest go in batches of 100.
+  const plain = rows.filter((r) => !r.cc?.length);
+  const withCc = rows.filter((r) => r.cc?.length);
+  for (let i = 0; i < plain.length; i += 100) {
+    const chunk = plain.slice(i, i + 100);
+    const ok = await deliverEmailBatch(chunk.map((r) => ({ to: r.recipient, subject: r.subject, html: r.html, replyTo: r.replyTo ?? undefined })));
+    await database.update(s.emailOutbox).set({ status: ok ? "sent" : "failed", sentAt: new Date(), error: ok ? null : "Delivery failed" }).where(inArray(s.emailOutbox.id, chunk.map((r) => r.id)));
+    if (ok) sent += chunk.length;
+  }
+  for (const r of withCc) {
+    const ok = await deliverEmail({ to: r.recipient, cc: r.cc ?? undefined, subject: r.subject, html: r.html, replyTo: r.replyTo ?? undefined });
+    await database.update(s.emailOutbox).set({ status: ok ? "sent" : "failed", sentAt: new Date(), error: ok ? null : "Delivery failed" }).where(eq(s.emailOutbox.id, r.id));
+    if (ok) sent++;
+  }
+  await logActivity(me, "Approved emails", rows[0].label, `${sent} of ${rows.length} sent`);
+  revalidatePath("/admin/outbox");
+  revalidatePath("/admin", "layout");
+}
+
+/** Skips a queued email batch: nothing is sent, and any side-effects (pass emails, confirmations) are reverted so
+ * they can be re-sent later. */
+export async function skipOutbox(batchId: string) {
+  const me = await requireAdmin();
+  const database = requireDb();
+  const rows = await database.select().from(s.emailOutbox).where(and(eq(s.emailOutbox.batchId, batchId), eq(s.emailOutbox.status, "pending")));
+  if (!rows.length) return;
+  const passIds = [...new Set(rows.flatMap((r) => r.passIds ?? []))];
+  if (passIds.length) await database.update(s.passes).set({ emailedAt: null }).where(inArray(s.passes.id, passIds));
+  const subIds = [...new Set(rows.map((r) => r.confirmSubmissionId).filter((x): x is number => typeof x === "number"))];
+  if (subIds.length) await database.update(s.submissions).set({ data: sql`${s.submissions.data} - 'confirmationSentAt'` }).where(inArray(s.submissions.id, subIds));
+  await database.update(s.emailOutbox).set({ status: "skipped", sentAt: new Date() }).where(and(eq(s.emailOutbox.batchId, batchId), eq(s.emailOutbox.status, "pending")));
+  await logActivity(me, "Skipped emails", rows[0].label, `${rows.length} not sent`);
+  revalidatePath("/admin/outbox");
+  revalidatePath("/admin", "layout");
+}
+
+/** Number of emails waiting for approval, for the nav badge. */
+export async function pendingEmailCount() {
+  if (!db) return 0;
+  const [{ n }] = await db.select({ n: count() }).from(s.emailOutbox).where(eq(s.emailOutbox.status, "pending"));
+  return n;
 }

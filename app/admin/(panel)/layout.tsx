@@ -11,8 +11,12 @@ export const metadata: Metadata = { title: "Admin | CYE 2026", robots: { index: 
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const admin = await requireAdmin();
-  const [{ n }] = await requireDb().select({ n: count() }).from(s.submissions).where(eq(s.submissions.status, "new"));
-  const nav = <AdminNav content={ENTITY_KEYS.map((key) => ({ key, label: ENTITIES[key].label }))} name={admin.name || admin.email} newCount={n} />;
+  const db = requireDb();
+  const [[{ n }], [{ e }]] = await Promise.all([
+    db.select({ n: count() }).from(s.submissions).where(eq(s.submissions.status, "new")),
+    db.select({ e: count() }).from(s.emailOutbox).where(eq(s.emailOutbox.status, "pending")),
+  ]);
+  const nav = <AdminNav content={ENTITY_KEYS.map((key) => ({ key, label: ENTITIES[key].label }))} name={admin.name || admin.email} newCount={n} pendingEmails={e} />;
 
   return (
     <div className="min-h-dvh bg-slate-100 lg:flex">
