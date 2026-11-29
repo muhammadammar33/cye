@@ -9,14 +9,14 @@ import { endSession, requireAdmin, requireGateAccess, startSession } from "@/lib
 import { uploadImage } from "@/lib/blob";
 import { CONTENT_TAG, getSettings } from "@/lib/content";
 import { db, requireDb, schema as s } from "@/lib/db";
-import { SUBMISSION_STATUSES, type SubmissionStatus } from "@/lib/db/schema";
+import { SUBMISSION_STATUSES, type SubmissionStatus, type SubmissionType } from "@/lib/db/schema";
 import { DEFAULT_SETTINGS } from "@/lib/defaults";
 import { discountedFee, normalizeCoupon } from "@/lib/coupons";
 import { CHOICE_FIELDS, choiceFor } from "@/lib/competitionOptions";
 import { ENTITIES, isEntity, type FieldDef } from "@/lib/admin/entities";
 import { PAYMENT_STATUSES, PRE_EVENT_LABELS, PRE_EVENT_RESULTS, STATUS_LABELS, TYPE_NAMES, type PreEventResult } from "@/lib/admin/labels";
 import { applyPreEventResults, matchResults, saveResults, type CsvMatch, type CsvProblem } from "@/lib/preEvents";
-import { member as memberSchema } from "@/lib/submissions";
+import { member as memberSchema, TYPE_LABELS } from "@/lib/submissions";
 import { parseFilters, whereFor } from "@/lib/admin/submissionQuery";
 import { GENDERS } from "@/data/event";
 import { logActivity } from "@/lib/admin/log";
@@ -852,18 +852,34 @@ export async function sendJudgeEmail(_prev: ActionState, form: FormData): Promis
 
 /* ------------------------------ bulk email ------------------------------ */
 
-/** Collects the recipient list for a bulk email: website volunteers by role, or a pasted/uploaded list. */
+// Registration types that may NOT be bulk-emailed as a group (volunteers go by role; contact messages aren't recipients).
+const BULK_EXCLUDED_TYPES = new Set<string>(["volunteer", "contact"]);
+
+/** Collects the recipient list for a bulk email: a website group (volunteer role or registration type), or a pasted/uploaded list. */
 async function bulkRecipients(form: FormData) {
   const mode = String(form.get("mode") ?? "list");
-  if (mode === "role") {
-    const role = String(form.get("role") ?? "");
-    if (!VOLUNTEER_ROLES.some((r) => r.name === role)) return { error: "Choose a volunteer role." as const };
+  if (mode === "group") {
+    const group = String(form.get("group") ?? "");
     const includeArchived = form.get("includeArchived") === "on";
-    const skip = includeArchived ? ["rejected"] : ["rejected", "archived"];
-    const rows = await requireDb()
-      .select({ email: s.submissions.email })
-      .from(s.submissions)
-      .where(and(eq(s.submissions.type, "volunteer"), eq(s.submissions.subject, role), notInArray(s.submissions.status, skip as SubmissionStatus[])));
+    const skip = (includeArchived ? ["rejected"] : ["rejected", "archived"]) as SubmissionStatus[];
+
+    let where;
+    let label: string;
+    if (group.startsWith("role:")) {
+      const role = group.slice(5);
+      if (!VOLUNTEER_ROLES.some((r) => r.name === role)) return { error: "Choose a recipient group." as const };
+      where = and(eq(s.submissions.type, "volunteer"), eq(s.submissions.subject, role), notInArray(s.submissions.status, skip));
+      label = `${role} volunteers`;
+    } else if (group.startsWith("type:")) {
+      const type = group.slice(5);
+      if (!(type in TYPE_LABELS) || BULK_EXCLUDED_TYPES.has(type)) return { error: "Choose a recipient group." as const };
+      where = and(eq(s.submissions.type, type as SubmissionType), notInArray(s.submissions.status, skip));
+      label = TYPE_LABELS[type as SubmissionType];
+    } else {
+      return { error: "Choose a recipient group." as const };
+    }
+
+    const rows = await requireDb().select({ email: s.submissions.email }).from(s.submissions).where(where);
     const seen = new Set<string>();
     const valid: string[] = [];
     for (const r of rows) {
@@ -873,7 +889,8 @@ async function bulkRecipients(form: FormData) {
         valid.push(e);
       }
     }
-    return { recipients: valid, label: `${role} volunteers` as string };
+    if (!valid.length) return { error: `No valid email addresses found for ${label}.` as const };
+    return { recipients: valid, label };
   }
   const parsed = parseRecipients(String(form.get("recipients") ?? ""));
   if (!parsed.valid.length) return { error: "No valid email addresses in the list." as const };
