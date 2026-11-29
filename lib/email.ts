@@ -327,6 +327,21 @@ ${entranceTips(pass.category)}
   });
 }
 
+/** Renders an admin-written message to email HTML: paragraphs, **bold**, and clickable links. */
+function renderMessage(text: string): string {
+  const linkify = (escaped: string) => escaped.replace(/(https?:\/\/[^\s<]+)/g, (u) => `<a href="${u}" style="color:${ORANGE};font-weight:bold;word-break:break-all">${u}</a>`);
+  return text
+    .trim()
+    .split(/\n\s*\n/)
+    .map((para) => `<p style="margin:0 0 14px">${boldParts(para.trim()).map((part) => (part.bold ? `<strong>${esc(part.text)}</strong>` : linkify(esc(part.text)))).join("").replace(/\n/g, "<br>")}</p>`)
+    .join("");
+}
+
+/** A branded bulk email (announcements, volunteer welcomes) with an admin-written subject and message. */
+export function bulkEmail(ctx: EmailContext, opts: { subject: string; message: string }) {
+  return layout(ctx, { preheader: opts.subject, eyebrow: "Capital Youth Expo 2026", title: opts.subject, logoWidth: 150, body: renderMessage(opts.message) });
+}
+
 /** A judge invitation: the admin's message (already filled in), with the competition details and focal person(s). */
 export function judgeEmail(
   ctx: EmailContext,
