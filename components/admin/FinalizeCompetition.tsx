@@ -1,7 +1,7 @@
 "use client";
 
-import { CheckCircle2, XCircle } from "lucide-react";
-import { useState } from "react";
+import { CheckCircle2, Upload, XCircle } from "lucide-react";
+import { useRef, useState } from "react";
 import { disqualifyPending, qualifyByEmails } from "@/app/admin/actions";
 import { FormMessage, inputClass, SubmitButton, useFormAction } from "@/components/admin/ui";
 
@@ -11,7 +11,17 @@ export function FinalizeCompetition({ competitions }: { competitions: { name: st
   const disqualify = useFormAction(disqualifyPending);
   const [competition, setCompetition] = useState(competitions[0]?.name ?? "");
   const [emails, setEmails] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
   const pending = competitions.find((c) => c.name === competition)?.pending ?? 0;
+  const emailCount = emails.split(/[\s,;]+/).filter((e) => e.includes("@")).length;
+
+  async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    setEmails((prev) => (prev ? `${prev}\n${text}` : text));
+    if (fileRef.current) fileRef.current.value = "";
+  }
 
   function confirmQualify(e: React.FormEvent<HTMLFormElement>) {
     if (!emails.trim()) return;
@@ -49,6 +59,14 @@ export function FinalizeCompetition({ competitions }: { competitions: { name: st
           Qualified emails <span className="font-normal text-slate-500">(team lead or any member — any separators)</span>
           <textarea name="emails" rows={5} value={emails} onChange={(e) => setEmails(e.target.value)} placeholder={"ayesha@example.com, bilal@example.com ..."} className={`${inputClass} font-normal`} />
         </label>
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-1.5 font-semibold text-slate-600 hover:bg-slate-50">
+            <Upload className="h-3.5 w-3.5" aria-hidden />
+            Upload CSV / text
+          </button>
+          <input ref={fileRef} type="file" accept=".csv,.txt,text/plain,text/csv" onChange={onFile} className="hidden" />
+          <span className="text-slate-500">{emailCount} email{emailCount === 1 ? "" : "s"} in the list</span>
+        </div>
         <FormMessage state={qualify.state} />
         <SubmitButton pending={qualify.pending}>
           <CheckCircle2 className="h-4 w-4" aria-hidden />
