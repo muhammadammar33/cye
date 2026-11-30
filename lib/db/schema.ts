@@ -13,6 +13,7 @@ export const SUBMISSION_TYPES = [
   "lawyers",
   "medical",
   "membership",
+  "nasheed",
 ] as const;
 export type SubmissionType = (typeof SUBMISSION_TYPES)[number];
 

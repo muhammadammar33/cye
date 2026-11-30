@@ -50,6 +50,8 @@ export function holdersFor(sub: Submission): Holder[] {
       return one(["Lawyers Conference", str(d.status)].filter(Boolean).join(" · "));
     case "medical":
       return one(["Medical Conference", str(d.status)].filter(Boolean).join(" · "));
+    case "nasheed":
+      return one("Nasheed Night");
     case "ambassador":
     case "visitor":
       return one(null);

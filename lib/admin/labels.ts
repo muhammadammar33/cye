@@ -31,6 +31,7 @@ export const TYPE_NAMES: Record<SubmissionType, string> = {
   lawyers: "Lawyers Conference",
   medical: "Medical Conference",
   membership: "Memberships",
+  nasheed: "Nasheed Night",
 };
 
 /** Payment verification for competition registrations (empty = not checked yet). */

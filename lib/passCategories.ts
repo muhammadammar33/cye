@@ -13,6 +13,7 @@ export const PASS_CATEGORIES = {
   team: { label: "Event Team", prefix: "E", color: "#111827" },
   lawyers: { label: "Lawyers Conference", prefix: "LC", color: "#881337" },
   medical: { label: "Medical Conference", prefix: "MC", color: "#0891b2" },
+  nasheed: { label: "Nasheed Night", prefix: "NN", color: "#4338ca" },
 } as const;
 
 export type PassCategory = keyof typeof PASS_CATEGORIES;
@@ -22,7 +23,7 @@ export const PASS_CATEGORY_KEYS = Object.keys(PASS_CATEGORIES) as PassCategory[]
  * Row order on the attendance display. Neighbouring rows are clearly different colours (checked with the
  * dataviz palette validator); every row is also labelled, so the type never depends on colour alone.
  */
-export const DISPLAY_ORDER: PassCategory[] = ["competition", "visitor", "talent", "volunteer", "startup", "ambassador", "focal", "project", "lawyers", "medical", "team"];
+export const DISPLAY_ORDER: PassCategory[] = ["competition", "visitor", "talent", "volunteer", "startup", "ambassador", "focal", "project", "lawyers", "medical", "nasheed", "team"];
 
 /** Pass categories an admin issues by hand (no form submission behind them). */
 export const MANUAL_PASS_CATEGORIES = ["focal", "team"] as const satisfies readonly PassCategory[];
@@ -44,6 +45,7 @@ export const PASS_FOR_TYPE: Partial<Record<SubmissionType, PassCategory>> = {
   startup: "startup",
   lawyers: "lawyers",
   medical: "medical",
+  nasheed: "nasheed",
 };
 
 /** The ID to bring to the gate: lawyers may bring a bar card, and doctors a professional ID, instead of a student card. */

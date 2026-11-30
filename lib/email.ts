@@ -195,6 +195,7 @@ const NEXT_STEPS: Record<SubmissionType, string> = {
   medical: "Your seat request for the Medical Conference panel discussion is in. Once our team confirms your registration, you receive your Medical Conference pass by email. Seats are limited to the auditorium's capacity.",
   membership: "Thank you for applying for membership. Our team will review your form and contact you about the next steps.",
   talent: "Our team will verify your result card. Students who qualify receive their Talent Tribute pass by email, with details of the ceremony at the expo.",
+  nasheed: "Your registration for Nasheed Night is in. Once our team confirms it, you receive your Nasheed Night pass by email. Bring it with your student card at the gate.",
 };
 
 export function teamEmail(ctx: EmailContext, kind: string, id: number, adminUrl: string, data: Record<string, unknown>) {
