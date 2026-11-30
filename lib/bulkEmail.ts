@@ -52,6 +52,45 @@ export type ParsedRecipients = {
   duplicates: number;
 };
 
+/** One pass recipient: an email, with an optional name when the line is written "Name, email" or "Name <email>". */
+export type PassEntry = { name: string | null; email: string };
+export type ParsedPassList = { entries: PassEntry[]; invalid: string[]; duplicates: number };
+
+const EMAIL_IN_LINE = /[^\s,;<>]+@[^\s,;<>]+\.[^\s,;<>]+/;
+
+/**
+ * Parses a pasted pass list, one recipient per line. Each line is either a bare email, or a name and email
+ * written "Name, email", "Name <email>" or "Name email". The email's typos are fixed; the rest is the name.
+ */
+export function parsePassList(text: string): ParsedPassList {
+  const seen = new Set<string>();
+  const entries: PassEntry[] = [];
+  const invalid: string[] = [];
+  let duplicates = 0;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const match = line.match(EMAIL_IN_LINE);
+    if (!match) {
+      invalid.push(line);
+      continue;
+    }
+    const email = fixEmailTypo(match[0]);
+    if (!EMAIL.test(email)) {
+      invalid.push(line);
+      continue;
+    }
+    const name = line.replace(match[0], " ").replace(/[,;<>]/g, " ").replace(/\s+/g, " ").trim() || null;
+    if (seen.has(email)) {
+      duplicates++;
+      continue;
+    }
+    seen.add(email);
+    entries.push({ name, email });
+  }
+  return { entries, invalid, duplicates };
+}
+
 /** Splits pasted text (any separators) into a clean, de-duplicated recipient list, fixing obvious typos. */
 export function parseRecipients(text: string): ParsedRecipients {
   const tokens = text.split(/[\s,;]+/).map((t) => t.trim()).filter(Boolean);

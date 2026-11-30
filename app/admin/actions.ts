@@ -24,10 +24,10 @@ import { bulkEmail, deliverEmail, deliverEmailBatch, judgeEmail, queueEmails, se
 import { sendConfirmation } from "@/lib/confirmation";
 import { focalsOf } from "@/lib/focals";
 import { fillJudgeTemplate, splitEmails } from "@/lib/judgeEmail";
-import { fixEmailTypo, parseRecipients } from "@/lib/bulkEmail";
+import { fixEmailTypo, parsePassList, parseRecipients } from "@/lib/bulkEmail";
 import { VOLUNTEER_ROLES } from "@/data/event";
-import { emailPasses, holdersFor, issueForSubmissions, issueManualPass, passByToken, passOrigin, revokeForSubmissions } from "@/lib/passes";
-import { MANUAL_PASS_CATEGORIES, PASS_CATEGORIES, PASS_FOR_TYPE, type PassCategory } from "@/lib/passCategories";
+import { emailPasses, holdersFor, issueForSubmissions, issueManualPass, issueManualPasses, passByToken, passOrigin, revokeForSubmissions } from "@/lib/passes";
+import { isPassCategory, MANUAL_PASS_CATEGORIES, PASS_CATEGORIES, PASS_FOR_TYPE, type PassCategory } from "@/lib/passCategories";
 
 export type ActionState = { error?: string; ok?: string } | undefined;
 
@@ -437,6 +437,70 @@ export async function createManualPass(_prev: ActionState, form: FormData): Prom
   await logActivity(me, "Issued pass", `${pass.code} ${name} (${PASS_CATEGORIES[category].label})`, sent ? `Emailed to ${email}` : `Not emailed (${email})`);
   revalidatePath("/admin/passes");
   return sent ? { ok: `Pass ${pass.code} emailed to ${email}.` } : { error: `Pass ${pass.code} created, but the email could not be sent. Use Resend from the list.` };
+}
+
+/**
+ * Issues passes to a pasted list of candidates (manually qualified / offline people). Each line is a bare
+ * email, or "Name, email". Email-only lines borrow the name from a matching website registration. Passes
+ * for emails that already hold a valid pass in this category are skipped; the emails queue to the outbox.
+ */
+export async function sendPassesToList(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const me = await requireAdmin();
+  const category = String(form.get("category") ?? "");
+  if (!isPassCategory(category)) return { error: "Choose a pass type." };
+  const detail = String(form.get("detail") ?? "").trim().slice(0, 200) || null;
+  const parsed = parsePassList(String(form.get("list") ?? ""));
+  if (!parsed.entries.length) return { error: "No valid email addresses in the list." };
+  if (parsed.entries.length > 2000) return { error: "That is more than 2,000 in one go; split it up." };
+
+  const db = requireDb();
+  const emails = parsed.entries.map((e) => e.email); // already lowercased + typo-fixed by the parser
+
+  // Names/institutions for email-only lines, from a matching website registration (emails are stored lowercased).
+  const subs = await db
+    .select({ email: s.submissions.email, name: s.submissions.name, institution: s.submissions.institution })
+    .from(s.submissions)
+    .where(inArray(s.submissions.email, emails));
+  const known = new Map<string, { name: string; institution: string | null }>();
+  for (const r of subs) if (!known.has(r.email)) known.set(r.email, { name: r.name, institution: r.institution ?? null });
+
+  // Emails that already hold a valid pass in this category — skip to avoid duplicates.
+  const existing = await db
+    .select({ email: s.passes.email })
+    .from(s.passes)
+    .where(and(eq(s.passes.category, category), isNull(s.passes.revokedAt), inArray(sql`lower(${s.passes.email})`, emails)));
+  const alreadyHas = new Set(existing.map((r) => r.email.toLowerCase()));
+
+  const toIssue: { category: PassCategory; name: string; email: string; detail: string | null; institution: string | null }[] = [];
+  const needName: string[] = [];
+  let skipped = 0;
+  for (const e of parsed.entries) {
+    if (alreadyHas.has(e.email)) {
+      skipped++;
+      continue;
+    }
+    const name = e.name ?? known.get(e.email)?.name ?? null;
+    if (!name) {
+      needName.push(e.email);
+      continue;
+    }
+    toIssue.push({ category, name, email: e.email, detail, institution: known.get(e.email)?.institution ?? null });
+  }
+
+  const label = PASS_CATEGORIES[category].label;
+  const notes: string[] = [];
+  if (skipped) notes.push(`${skipped} already had a ${label} pass`);
+  if (needName.length) notes.push(`${needName.length} skipped — no name (write them as "Name, email"): ${needName.slice(0, 5).join(", ")}${needName.length > 5 ? "…" : ""}`);
+  if (parsed.invalid.length) notes.push(`${parsed.invalid.length} invalid line${parsed.invalid.length === 1 ? "" : "s"}`);
+  if (!toIssue.length) return { error: `Nothing to issue${notes.length ? `. ${notes.join("; ")}` : ""}.` };
+
+  const passes = await issueManualPasses(toIssue, me.name);
+  await emailPasses(passes, await passOrigin()); // queues the pass emails to the outbox
+  await logActivity(me, "Issued passes from list", `${passes.length} × ${label}`, `Queued to outbox${notes.length ? `; ${notes.join("; ")}` : ""}`);
+  revalidatePath("/admin/outbox");
+  revalidatePath("/admin/passes");
+  revalidatePath("/admin", "layout");
+  return { ok: `Issued ${passes.length} ${label} pass${passes.length === 1 ? "" : "es"} and queued the emails to Email outbox for approval.${notes.length ? ` (${notes.join("; ")})` : ""}` };
 }
 
 /** Emails a pass again (lost email, changed address is not supported: cancel and issue a new one). */

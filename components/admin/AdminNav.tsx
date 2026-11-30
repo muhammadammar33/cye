@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, FileText, Gauge, Gavel, History, Inbox, ListChecks, LogOut, Mails, Megaphone, Monitor, PiggyBank, ScanLine, Settings, Ticket, TicketPercent, Users } from "lucide-react";
+import { ExternalLink, FileText, Gauge, Gavel, History, Inbox, ListChecks, LogOut, Mails, Megaphone, Monitor, PiggyBank, ScanLine, Settings, Ticket, TicketCheck, TicketPercent, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { logout } from "@/app/admin/actions";
@@ -16,6 +16,7 @@ const MAIN = [
   { href: "/admin/coupons", label: "Coupons", icon: TicketPercent },
   { href: "/admin/prizes", label: "Prize recovery", icon: PiggyBank },
   { href: "/admin/passes", label: "Passes", icon: Ticket },
+  { href: "/admin/send-passes", label: "Send passes", icon: TicketCheck },
   { href: "/admin/gate", label: "Gate scanner", icon: ScanLine },
   { href: "/admin/attendance", label: "Live attendance", icon: Monitor },
 ];

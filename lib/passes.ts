@@ -121,6 +121,15 @@ export async function issueManualPass(input: { category: PassCategory; name: str
   return pass;
 }
 
+/** Several by-hand passes in one insert (e.g. a pasted list of manually-qualified candidates). */
+export async function issueManualPasses(
+  inputs: { category: PassCategory; name: string; email: string; detail: string | null; institution: string | null }[],
+  issuedBy: string,
+) {
+  if (!inputs.length) return [];
+  return createPasses(inputs.map((i) => ({ ...i, submissionId: null, issuedBy })));
+}
+
 /** Emails each pass to its holder and records which were sent. Sends in batches to stay within Resend's limits. */
 export async function emailPasses(list: Pass[], origin: string) {
   if (!list.length) return 0;
