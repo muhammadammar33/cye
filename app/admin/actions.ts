@@ -506,10 +506,23 @@ export async function sendPassesToList(_prev: ActionState, form: FormData): Prom
 /** Emails a pass again (lost email, changed address is not supported: cancel and issue a new one). */
 export async function resendPass(id: number) {
   const me = await requireAdmin();
-  const [pass] = await requireDb().select().from(s.passes).where(eq(s.passes.id, id)).limit(1);
+  const db = requireDb();
+  const [pass] = await db.select().from(s.passes).where(eq(s.passes.id, id)).limit(1);
   if (!pass || pass.revokedAt) return;
-  const sent = await emailPasses([pass], await passOrigin());
-  await logActivity(me, "Resent pass", `${pass.code} ${pass.name}`, sent ? `Emailed to ${pass.email}` : "Email failed");
+  // If the holder's details were edited on the registration since, refresh the pass before emailing so it
+  // goes to the current address (not the one it was issued with).
+  let current = pass;
+  if (pass.submissionId) {
+    const [sub] = await db.select().from(s.submissions).where(eq(s.submissions.id, pass.submissionId)).limit(1);
+    const members = sub && Array.isArray((sub.data as Record<string, unknown>)?.members) ? ((sub.data as Record<string, unknown>).members as Member[]) : [];
+    const m = members.find((x) => (x.name ?? "") === pass.name) ?? (members.length === 1 ? members[0] : undefined);
+    if (m && m.email && (m.email.toLowerCase() !== pass.email.toLowerCase() || m.name !== pass.name || (m.institution ?? null) !== pass.institution)) {
+      const [updated] = await db.update(s.passes).set({ name: m.name, email: m.email, institution: m.institution ?? null }).where(eq(s.passes.id, id)).returning();
+      if (updated) current = updated;
+    }
+  }
+  const sent = await emailPasses([current], await passOrigin());
+  await logActivity(me, "Resent pass", `${current.code} ${current.name}`, sent ? `Emailed to ${current.email}` : "Email failed");
   revalidatePath("/admin", "layout");
 }
 
@@ -753,18 +766,29 @@ export async function editTeamMember(id: number, index: number, originalEmail: s
   }
   await database.update(s.submissions).set(update).where(eq(s.submissions.id, id));
 
-  // The member's valid pass keeps its QR link and takes the new details.
-  const [pass] = await database
-    .update(s.passes)
-    .set({ name: next.name, email: next.email, institution: next.institution })
-    .where(and(eq(s.passes.submissionId, id), eq(s.passes.category, "competition"), eq(s.passes.email, old.email), eq(s.passes.name, old.name), isNull(s.passes.revokedAt)))
-    .returning();
+  // The member's valid pass keeps its QR link and takes the new details. It can be a Competitor pass or the
+  // Visitor pass they were moved to, and an earlier edit may have left its email stale — so match on the old
+  // identity first, then fall back to the member's name, the old email, or (for a solo team) the only pass.
+  const valid = await database.select().from(s.passes).where(and(eq(s.passes.submissionId, id), isNull(s.passes.revokedAt)));
+  const oldName = old.name ?? "";
+  const target =
+    valid.find((p) => p.email.toLowerCase() === oldEmail && p.name === oldName) ??
+    valid.find((p) => p.name === oldName) ??
+    valid.find((p) => p.email.toLowerCase() === oldEmail) ??
+    (valid.length === 1 ? valid[0] : undefined);
   let note = "";
-  if (pass && oldEmail !== next.email.toLowerCase()) {
-    const sent = await emailPasses([pass], await passOrigin());
-    note = sent ? ` Pass ${pass.code} emailed to ${next.email}.` : ` Pass ${pass.code} updated, but the email to ${next.email} failed; use Resend.`;
-  } else if (pass) {
-    note = ` Pass ${pass.code} updated.`;
+  if (target) {
+    const [pass] = await database
+      .update(s.passes)
+      .set({ name: next.name, email: next.email, institution: next.institution })
+      .where(eq(s.passes.id, target.id))
+      .returning();
+    if (pass && target.email.toLowerCase() !== next.email.toLowerCase()) {
+      const sent = await emailPasses([pass], await passOrigin());
+      note = sent ? ` Pass ${pass.code} emailed to ${next.email}.` : ` Pass ${pass.code} updated, but emailing ${next.email} failed; use Resend.`;
+    } else if (pass) {
+      note = ` Pass ${pass.code} updated.`;
+    }
   }
   await logActivity(
     me,
