@@ -10,7 +10,7 @@ import { Guests } from "@/components/Guests";
 import { Hero } from "@/components/Hero";
 import { LawyersSpotlight } from "@/components/LawyersSpotlight";
 import { MedicalSpotlight } from "@/components/MedicalSpotlight";
-import { NasheedSpotlight } from "@/components/NasheedSpotlight";
+import { NasheedFloating } from "@/components/NasheedFloating";
 import { SiteChrome } from "@/components/SiteChrome";
 import { Sponsorship } from "@/components/Sponsorship";
 import { Stalls } from "@/components/Stalls";
@@ -26,7 +26,7 @@ export default async function HomePage() {
   return (
     <SiteChrome>
       <main id="main">
-        {NASHEED_NIGHT.promote ? <NasheedSpotlight /> : null}
+        {NASHEED_NIGHT.promote ? <NasheedFloating /> : null}
         <Hero />
         <About />
         <StatsBand />
