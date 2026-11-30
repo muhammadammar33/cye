@@ -10,6 +10,7 @@ import { Guests } from "@/components/Guests";
 import { Hero } from "@/components/Hero";
 import { LawyersSpotlight } from "@/components/LawyersSpotlight";
 import { MedicalSpotlight } from "@/components/MedicalSpotlight";
+import { NasheedSpotlight } from "@/components/NasheedSpotlight";
 import { SiteChrome } from "@/components/SiteChrome";
 import { Sponsorship } from "@/components/Sponsorship";
 import { Stalls } from "@/components/Stalls";
@@ -18,12 +19,14 @@ import { StatsBand } from "@/components/StatsBand";
 import { Venue } from "@/components/Venue";
 import { Verticals } from "@/components/Verticals";
 import { getSettings, getSponsorshipTiers, getStallTiers } from "@/lib/content";
+import { NASHEED_NIGHT } from "@/data/event";
 
 export default async function HomePage() {
   const [sponsorship, stalls, settings] = await Promise.all([getSponsorshipTiers(), getStallTiers(), getSettings()]);
   return (
     <SiteChrome>
       <main id="main">
+        {NASHEED_NIGHT.promote ? <NasheedSpotlight /> : null}
         <Hero />
         <About />
         <StatsBand />

@@ -88,6 +88,9 @@ export const SCHEMAS = {
     institution: text(),
     ...consents,
   }),
+  nasheed: z.object({
+    name: text(), email, phone, gender, institution: text(), city: text(), ...consents,
+  }),
 } satisfies Record<SubmissionType, z.ZodType>;
 
 /** Which registration switch in settings gates each form (sponsor/contact are always open). */
@@ -102,6 +105,7 @@ export const GATE: Partial<Record<SubmissionType, RegistrationKey>> = {
   lawyers: "lawyers",
   medical: "medical",
   membership: "membership",
+  nasheed: "nasheed",
 };
 
 /** Settings inbox that receives the team notification for each form. */
@@ -118,6 +122,7 @@ export const INBOX: Record<SubmissionType, "competitions" | "projects" | "startu
   lawyers: "lawyers",
   medical: "medical",
   membership: "membership",
+  nasheed: "info",
 };
 
 export const TYPE_LABELS: Record<SubmissionType, string> = {
@@ -133,6 +138,7 @@ export const TYPE_LABELS: Record<SubmissionType, string> = {
   lawyers: "Lawyers Conference registration",
   medical: "Medical Conference registration",
   membership: "Membership form",
+  nasheed: "Nasheed Night registration",
 };
 
 export type Normalized = {
@@ -205,5 +211,7 @@ export function normalize(type: SubmissionType, raw: Record<string, unknown>, co
       return { name: d.name as string, email: d.email as string, phone: d.phone as string, gender: d.gender as string, institution: d.institution as string, subject: d.organization as string, data: d };
     case "visitor":
       return { name: d.name as string, email: d.email as string, phone: d.phone as string, gender: d.gender as string, institution: d.institution as string, subject: d.level as string, data: d };
+    case "nasheed":
+      return { name: d.name as string, email: d.email as string, phone: d.phone as string, gender: d.gender as string, institution: d.institution as string, subject: d.city as string, data: d };
   }
 }

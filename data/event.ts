@@ -210,6 +210,7 @@ export const REGISTRATION_OPEN = {
   lawyers: true,
   medical: true,
   membership: true,
+  nasheed: true,
 };
 
 export type NavItem = {
@@ -226,6 +227,7 @@ export const REGISTER_LINKS: NavItem[] = [
   { href: "/talent-tribute", label: "Talent Tribute", desc: "Honouring students with 80% or above" },
   { href: "/lawyers-conference", label: "Lawyers Conference", desc: "Panel discussion on Pakistan's constitutional future" },
   { href: "/medical-conference", label: "Medical Conference", desc: "Panel discussion for medical students and doctors" },
+  { href: "/nasheed-night", label: "Nasheed Night", desc: "A soulful evening of nasheeds — open to all" },
   { href: "/visitors", label: "Visitor Pass", desc: "Register to attend the expo" },
   { href: "/membership", label: "Membership", desc: "Join Bazm-e-Paigham, Youth Insight or IJT Islamabad" },
   { href: "/ambassadors", label: "Campus Ambassadors", desc: "Find the CYE ambassadors at your campus" },
@@ -491,6 +493,21 @@ export const MEDICAL_CONFERENCE = {
   capacity: 150,
   guests: [{ name: "Dr. Fazal Rabbi", role: "Consultant Intensivist & Head of the Department of Critical Care Medicine, Capital Hospital, Islamabad" }] as { name: string; role: string }[],
   statuses: ["Medical student", "Doctor / healthcare professional", "Student / professional (other field)"] as const,
+};
+
+export const NASHEED_NIGHT = {
+  /** Flip to false to remove the Nasheed Night promotion (top bar + home banner) from the whole site. */
+  promote: true,
+  name: "Nasheed Night",
+  /** Shown as a large headline and a subtitle underneath (edit these freely). */
+  headline: "Nasheed Night",
+  subtitle: "An Evening of Soulful Nasheeds",
+  about:
+    "A soulful evening of nasheeds at Capital Youth Expo 2026 — an uplifting, spiritual gathering open to everyone at the expo. Register to reserve your place; your Nasheed Night pass arrives by email.",
+  /** Session time on the event day (Pakistan time). */
+  time: "Evening",
+  /** Short line shown on the banners. */
+  tagline: "Free entry · open to all",
 };
 
 /**

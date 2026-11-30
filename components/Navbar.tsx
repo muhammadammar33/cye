@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Logo } from "@/components/ui/Logo";
-import { NAV_LINKS } from "@/data/event";
+import { NAV_LINKS, NASHEED_NIGHT } from "@/data/event";
 import { cn } from "@/lib/cn";
 
 function hashId(href: string) {
@@ -88,6 +88,15 @@ export function Navbar() {
         solid || open ? "bg-white/95 shadow-sm backdrop-blur-md" : "bg-transparent",
       )}
     >
+      {NASHEED_NIGHT.promote ? (
+        <Link
+          href="/nasheed-night"
+          className="flex items-center justify-center gap-2 bg-grad-orange px-4 py-1.5 text-center text-xs font-bold uppercase tracking-wide text-white transition-opacity hover:opacity-95 sm:text-sm"
+        >
+          <span>🌙 {NASHEED_NIGHT.name} · {NASHEED_NIGHT.tagline} — Register now</span>
+          <span aria-hidden className="hidden sm:inline">→</span>
+        </Link>
+      ) : null}
       <nav className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3 sm:px-6 lg:px-8">
         <Logo compact priority />
         <ul className="hidden items-center gap-0.5 xl:flex">
