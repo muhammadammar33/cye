@@ -93,7 +93,7 @@ export function Navbar() {
           href="/nasheed-night"
           className="flex items-center justify-center gap-2 bg-grad-orange px-4 py-1.5 text-center text-xs font-bold uppercase tracking-wide text-white transition-opacity hover:opacity-95 sm:text-sm"
         >
-          <span>🌙 {NASHEED_NIGHT.name} · {NASHEED_NIGHT.tagline} — Register now</span>
+          <span>🌙 {NASHEED_NIGHT.name} · {NASHEED_NIGHT.tagline} · Register now</span>
           <span aria-hidden className="hidden sm:inline">→</span>
         </Link>
       ) : null}
