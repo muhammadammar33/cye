@@ -9,7 +9,7 @@ import { cn } from "@/lib/cn";
 const MAIN = [
   { href: "/admin", label: "Overview", icon: Gauge, exact: true },
   { href: "/admin/submissions", label: "Submissions", icon: Inbox },
-  { href: "/admin/pre-events", label: "Pre-events", icon: ListChecks },
+  { href: "/admin/pre-events", label: "Qualified teams", icon: ListChecks },
   { href: "/admin/judges", label: "Judge emails", icon: Gavel },
   { href: "/admin/outbox", label: "Email outbox", icon: Mails },
   { href: "/admin/bulk-email", label: "Bulk email", icon: Megaphone },

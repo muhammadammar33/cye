@@ -1,6 +1,7 @@
-import { and, count, eq, inArray, like, sql } from "drizzle-orm";
+import { and, count, eq, inArray, isNull, like, sql } from "drizzle-orm";
 import Link from "next/link";
 import { sendPreEventResults } from "@/app/admin/actions";
+import { CopyButton } from "@/components/admin/CopyButton";
 import { FinalizeCompetition } from "@/components/admin/FinalizeCompetition";
 import { ResultsImport } from "@/components/admin/ResultsImport";
 import { PageHeader } from "@/components/admin/StatusBadge";
@@ -15,7 +16,9 @@ const EMAILS = [
   ["absent-apology", "Absent, with apology"],
 ] as const;
 
-export default async function PreEventsPage() {
+export default async function PreEventsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const params = await searchParams;
+  const teamParam = (Array.isArray(params.team) ? params.team[0] : params.team)?.trim() || "";
   const db = requireDb();
   const comps = await db.select({ name: s.competitions.name }).from(s.competitions).where(eq(s.competitions.preEvent, true));
   const names = comps.map((c) => c.name);
@@ -39,6 +42,39 @@ export default async function PreEventsPage() {
     db.select({ moved: count() }).from(s.passes).where(and(eq(s.passes.category, "visitor"), like(s.passes.detail, "% pre-event"))),
   ]);
   const byName = new Map(summary.map((r) => [r.competition, r]));
+
+  // The qualified-teams list for the competition being viewed (?team=), with each team's pass status.
+  const viewComp = names.includes(teamParam) ? teamParam : "";
+  const qSubs = viewComp
+    ? await db
+        .select()
+        .from(s.submissions)
+        .where(and(eq(s.submissions.type, "competition"), eq(s.submissions.subject, viewComp), eq(s.submissions.preEventResult, "qualified")))
+        .orderBy(s.submissions.name)
+    : [];
+  const qIds = qSubs.map((x) => x.id);
+  const passRows = qIds.length
+    ? await db
+        .select({ submissionId: s.passes.submissionId, emailed: s.passes.emailedAt })
+        .from(s.passes)
+        .where(and(inArray(s.passes.submissionId, qIds), eq(s.passes.category, "competition"), isNull(s.passes.revokedAt)))
+    : [];
+  const passBySub = new Map<number, { count: number; emailed: number }>();
+  for (const p of passRows) {
+    if (p.submissionId == null) continue;
+    const cur = passBySub.get(p.submissionId) ?? { count: 0, emailed: 0 };
+    cur.count += 1;
+    if (p.emailed) cur.emailed += 1;
+    passBySub.set(p.submissionId, cur);
+  }
+  const qualifiedTeams = qSubs.map((sub) => {
+    const data = sub.data as Record<string, unknown>;
+    const members = Array.isArray(data?.members) ? (data.members as Record<string, unknown>[]) : [];
+    const memberEmails = members.map((m) => (typeof m.email === "string" ? m.email : "")).filter(Boolean);
+    const ps = passBySub.get(sub.id);
+    return { id: sub.id, name: sub.name, institution: sub.institution, email: sub.email, members: memberEmails, size: members.length || 1, passCount: ps?.count ?? 0, emailed: ps?.emailed ?? 0 };
+  });
+
   const apologies = plan.filter((p) => p.apology).length;
   const cancels = plan.reduce((n, p) => n + p.cancel.length, 0);
   const notQualified = plan.filter((p) => p.reason === "not_qualified").length;
@@ -46,8 +82,8 @@ export default async function PreEventsPage() {
   return (
     <>
       <PageHeader
-        title="Pre-events"
-        description="Campus pre-events shortlist teams for CYE. Teams that don't qualify, and members who were absent, go to CYE as visitors."
+        title="Qualified teams"
+        description="Finalize each competition: upload or paste the list of teams that qualified — they get their Competitor passes — then disqualify everyone still pending. Not-qualified teams go to CYE as visitors."
       />
 
       {names.length === 0 ? (
@@ -78,7 +114,11 @@ export default async function PreEventsPage() {
                 const link = (pre: string) => `/admin/submissions?type=competition&q=${encodeURIComponent(name)}&pre=${pre}`;
                 return (
                   <tr key={name}>
-                    <td className="px-4 py-3 font-semibold text-cye-ink">{name}</td>
+                    <td className="px-4 py-3 font-semibold text-cye-ink">
+                      <Link href={`/admin/pre-events?team=${encodeURIComponent(name)}#qualified`} className="hover:text-cye-blue hover:underline">
+                        {name}
+                      </Link>
+                    </td>
                     <td className="px-4 py-3">{r?.total ?? 0}</td>
                     <td className="px-4 py-3"><Link href={link("qualified")} className="hover:underline">{r?.qualified ?? 0}</Link></td>
                     <td className="px-4 py-3"><Link href={link("not_qualified")} className="hover:underline">{r?.notQualified ?? 0}</Link></td>
@@ -97,6 +137,61 @@ export default async function PreEventsPage() {
         <div className="mb-6">
           <FinalizeCompetition competitions={names.map((name) => ({ name, pending: byName.get(name)?.pending ?? 0 }))} />
         </div>
+      ) : null}
+
+      {viewComp ? (
+        <section id="qualified" className="mb-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="font-heading text-base font-extrabold text-cye-blue">Qualified teams — {viewComp}</h2>
+              <p className="text-xs text-slate-500">{qualifiedTeams.length} team{qualifiedTeams.length === 1 ? "" : "s"} · {qualifiedTeams.filter((t) => t.passCount).length} with a pass</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <CopyButton text={qualifiedTeams.map((t) => t.email).join(", ")} label="Copy all lead emails" />
+              <CopyButton text={qualifiedTeams.filter((t) => !t.passCount).map((t) => t.email).join(", ")} label="Copy emails without a pass" empty="All have passes" />
+              <a href={`/admin/passes?category=competition&q=${encodeURIComponent(viewComp)}`} className="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold text-cye-blue hover:bg-slate-50">
+                View sent passes →
+              </a>
+            </div>
+          </div>
+          {qualifiedTeams.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-slate-500">No teams are marked Qualified for {viewComp} yet. Use “Finalize a competition” above to qualify them.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-left text-sm">
+                <thead className="bg-slate-50 text-xs font-bold uppercase tracking-wide text-slate-500">
+                  <tr>
+                    <th className="px-5 py-2.5">Team</th>
+                    <th className="px-5 py-2.5">Emails</th>
+                    <th className="px-5 py-2.5 text-center">Size</th>
+                    <th className="px-5 py-2.5">Pass</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {qualifiedTeams.map((t) => (
+                    <tr key={t.id}>
+                      <td className="px-5 py-2.5">
+                        <Link href={`/admin/submissions/${t.id}`} className="font-semibold text-cye-ink hover:text-cye-blue hover:underline">{t.name}</Link>
+                        {t.institution ? <span className="block text-xs text-slate-500">{t.institution}</span> : null}
+                      </td>
+                      <td className="px-5 py-2.5 text-xs text-slate-600">{[t.email, ...t.members.filter((m) => m !== t.email)].join(", ")}</td>
+                      <td className="px-5 py-2.5 text-center tabular-nums">{t.size}</td>
+                      <td className="px-5 py-2.5">
+                        {t.passCount ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                            {t.emailed >= t.passCount ? "Sent" : "Issued"} · {t.passCount} pass{t.passCount === 1 ? "" : "es"}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">No pass yet</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       ) : null}
 
       <div className="grid gap-6 xl:grid-cols-2">
