@@ -1,6 +1,7 @@
 import { and, count, eq, inArray, like, sql } from "drizzle-orm";
 import Link from "next/link";
 import { sendPreEventResults } from "@/app/admin/actions";
+import { FinalizeCompetition } from "@/components/admin/FinalizeCompetition";
 import { ResultsImport } from "@/components/admin/ResultsImport";
 import { PageHeader } from "@/components/admin/StatusBadge";
 import { ConfirmForm } from "@/components/admin/ui";
@@ -91,6 +92,12 @@ export default async function PreEventsPage() {
           </table>
         </section>
       )}
+
+      {names.length ? (
+        <div className="mb-6">
+          <FinalizeCompetition competitions={names.map((name) => ({ name, pending: byName.get(name)?.pending ?? 0 }))} />
+        </div>
+      ) : null}
 
       <div className="grid gap-6 xl:grid-cols-2">
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

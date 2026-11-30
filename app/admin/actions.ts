@@ -566,6 +566,68 @@ export async function bulkSetPreEvent(form: FormData) {
   revalidatePath("/admin", "layout");
 }
 
+/**
+ * Marks the teams of a pre-event competition whose team-lead or member email is in the pasted list as
+ * Qualified, and issues the Competitor passes for the approved ones (queued to the outbox). The quick
+ * "paste the qualifiers" flow — the tracker and passes both update.
+ */
+export async function qualifyByEmails(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const me = await requireAdmin();
+  const competition = String(form.get("competition") ?? "").trim();
+  const db = requireDb();
+  const [comp] = await db.select({ name: s.competitions.name }).from(s.competitions).where(and(eq(s.competitions.name, competition), eq(s.competitions.preEvent, true))).limit(1);
+  if (!comp) return { error: "Choose a pre-event competition." };
+  const parsed = parseRecipients(String(form.get("emails") ?? ""));
+  if (!parsed.valid.length) return { error: "Paste at least one valid email (team lead or member)." };
+  const want = new Set(parsed.valid);
+
+  const subs = await db
+    .select()
+    .from(s.submissions)
+    .where(and(eq(s.submissions.type, "competition"), eq(s.submissions.subject, competition), notInArray(s.submissions.status, ["rejected", "archived"])));
+  const emailsOf = (sub: (typeof subs)[number]) => {
+    const data = sub.data as Record<string, unknown>;
+    const members = Array.isArray(data?.members) ? (data.members as Record<string, unknown>[]) : [];
+    return [sub.email.toLowerCase(), ...members.map((m) => (typeof m.email === "string" ? m.email.toLowerCase() : "")).filter(Boolean)];
+  };
+  const matched = subs.filter((sub) => emailsOf(sub).some((e) => want.has(e)));
+  if (!matched.length) return { error: `No ${competition} team matched those emails.` };
+
+  const ids = matched.map((m) => m.id);
+  await db.update(s.submissions).set({ preEventResult: "qualified" }).where(inArray(s.submissions.id, ids));
+  const approvedIds = matched.filter((m) => m.status === "approved").map((m) => m.id);
+  const note = approvedIds.length ? await syncPasses(me, approvedIds, "approved") : "";
+  await logActivity(me, "Qualified by email list", `${competition}: ${ids.length} team${ids.length === 1 ? "" : "s"}`, `${approvedIds.length} approved · ${parsed.valid.length} email${parsed.valid.length === 1 ? "" : "s"} pasted`);
+  revalidatePath("/admin", "layout");
+
+  const matchedEmails = new Set(matched.flatMap(emailsOf));
+  const notFound = parsed.valid.filter((e) => !matchedEmails.has(e));
+  const unapproved = ids.length - approvedIds.length;
+  return {
+    ok:
+      `Marked ${ids.length} ${competition} team${ids.length === 1 ? "" : "s"} Qualified.${note}` +
+      (notFound.length ? ` ${notFound.length} email${notFound.length === 1 ? "" : "s"} matched no ${competition} team.` : "") +
+      (unapproved ? ` ${unapproved} team${unapproved === 1 ? "" : "s"} not yet approved — their passes issue on approval.` : ""),
+  };
+}
+
+/** Sets every still-Pending team of a pre-event competition to Not qualified (run when results are final). */
+export async function disqualifyPending(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const me = await requireAdmin();
+  const competition = String(form.get("competition") ?? "").trim();
+  const db = requireDb();
+  const [comp] = await db.select({ name: s.competitions.name }).from(s.competitions).where(and(eq(s.competitions.name, competition), eq(s.competitions.preEvent, true))).limit(1);
+  if (!comp) return { error: "Choose a pre-event competition." };
+  const rows = await db
+    .update(s.submissions)
+    .set({ preEventResult: "not_qualified" })
+    .where(and(eq(s.submissions.type, "competition"), eq(s.submissions.subject, competition), isNull(s.submissions.preEventResult)))
+    .returning({ id: s.submissions.id });
+  await logActivity(me, "Disqualified remaining pending", competition, `${rows.length} team${rows.length === 1 ? "" : "s"} → Not qualified`);
+  revalidatePath("/admin", "layout");
+  return { ok: `Marked ${rows.length} remaining ${competition} team${rows.length === 1 ? "" : "s"} Not qualified.` };
+}
+
 /** Pre-event panel on a registration: team result and which members were absent. */
 export async function savePreEvent(id: number, _prev: ActionState, form: FormData): Promise<ActionState> {
   const me = await requireAdmin();
