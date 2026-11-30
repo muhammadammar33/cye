@@ -34,7 +34,7 @@ export default async function PassesPage({ searchParams }: { searchParams: Promi
 
   const db = requireDb();
   const passTypes = Object.keys(PASS_FOR_TYPE) as (keyof typeof PASS_FOR_TYPE)[];
-  const [rows, [{ total }], stats, [{ missing }], competitions, team] = await Promise.all([
+  const [rows, [{ total }], stats, [{ missing }], competitions, team, byCompetition] = await Promise.all([
     db.select().from(s.passes).where(where).orderBy(desc(s.passes.createdAt), desc(s.passes.id)).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE),
     db.select({ total: count() }).from(s.passes).where(where),
     db
@@ -58,7 +58,23 @@ export default async function PassesPage({ searchParams }: { searchParams: Promi
       ),
     getCompetitions(),
     getTeam(),
+    // Competitor passes sent per competition: teams (distinct registrations) and total participants.
+    db
+      .select({
+        competition: s.submissions.subject,
+        teams: sql<number>`count(distinct ${s.passes.submissionId})::int`,
+        participants: sql<number>`count(*)::int`,
+        emailed: sql<number>`count(*) filter (where ${s.passes.emailedAt} is not null)::int`,
+      })
+      .from(s.passes)
+      .innerJoin(s.submissions, eq(s.submissions.id, s.passes.submissionId))
+      .where(and(eq(s.passes.category, "competition"), isNull(s.passes.revokedAt)))
+      .groupBy(s.submissions.subject),
   ]);
+  const competitionPasses = byCompetition
+    .filter((r) => r.competition)
+    .sort((a, b) => b.participants - a.participants);
+  const passTotals = competitionPasses.reduce((t, r) => ({ teams: t.teams + r.teams, participants: t.participants + r.participants, emailed: t.emailed + r.emailed }), { teams: 0, participants: 0, emailed: 0 });
   const byCat = new Map(stats.map((r) => [r.category, r]));
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const link = (over: Record<string, string>) => {
@@ -98,6 +114,47 @@ export default async function PassesPage({ searchParams }: { searchParams: Promi
           );
         })}
       </div>
+
+      {competitionPasses.length ? (
+        <section className="mb-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
+            <h2 className="font-heading text-base font-extrabold text-cye-blue">Competitor passes sent, by competition</h2>
+            <span className="text-xs text-slate-500">Teams = registrations · Participants = individual passes</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[520px] text-left text-sm">
+              <thead className="bg-slate-50 text-xs font-bold uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-5 py-2.5">Competition</th>
+                  <th className="px-5 py-2.5 text-right">Teams</th>
+                  <th className="px-5 py-2.5 text-right">Participants</th>
+                  <th className="px-5 py-2.5 text-right">Emailed</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {competitionPasses.map((r) => (
+                  <tr key={r.competition}>
+                    <td className="px-5 py-2.5 font-semibold text-cye-ink">
+                      <a href={link({ category: "competition", q: r.competition ?? "", page: "" })} className="hover:underline">{r.competition}</a>
+                    </td>
+                    <td className="px-5 py-2.5 text-right tabular-nums">{r.teams}</td>
+                    <td className="px-5 py-2.5 text-right font-semibold tabular-nums">{r.participants}</td>
+                    <td className="px-5 py-2.5 text-right tabular-nums text-slate-500">{r.emailed}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot className="border-t border-slate-200 bg-slate-50 text-sm font-bold text-cye-ink">
+                <tr>
+                  <td className="px-5 py-2.5">Total</td>
+                  <td className="px-5 py-2.5 text-right tabular-nums">{passTotals.teams}</td>
+                  <td className="px-5 py-2.5 text-right tabular-nums">{passTotals.participants}</td>
+                  <td className="px-5 py-2.5 text-right tabular-nums text-slate-500">{passTotals.emailed}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+      ) : null}
 
       {missing > 0 ? (
         <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
