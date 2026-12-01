@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
-import { GENDERS, STARTUP_PERKS, STARTUP_SECTORS, STARTUP_STAGES } from "@/data/event";
+import { FOCAL_PERSONS, GENDERS, STARTUP_PERKS, STARTUP_SECTORS, STARTUP_STAGES } from "@/data/event";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
+import { FocalPerson } from "@/components/ui/FocalPerson";
 import { ClosedNotice } from "@/components/ui/ClosedNotice";
 import { Container } from "@/components/ui/Container";
 import { FadeIn } from "@/components/ui/FadeIn";
@@ -46,6 +47,7 @@ export async function StartupArena() {
                 </a>
                 .
               </p>
+              <FocalPerson className="mt-4" title="Focal person, Startup Arena" name={FOCAL_PERSONS.startupArena.name} phone={FOCAL_PERSONS.startupArena.phone} />
             </div>
           </FadeIn>
           <FadeIn delay={0.08} className="rounded-3xl border border-white/80 bg-white p-6 shadow-card sm:p-8">

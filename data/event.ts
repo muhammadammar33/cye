@@ -397,6 +397,7 @@ export const FOCAL_PERSONS = {
   talentTribute: { title: "Incharge Talent Tribute", name: "Ahmad Yaseen", phone: "+92 332 2442925" },
   lawyersConference: { title: "Lawyers Conference", name: "Haris Abdul Rehman", phone: "+92 313 5237249" },
   projectExhibition: { title: "Project Exhibition", name: "Abdullah Asad", phone: "+92 321 5111080" },
+  startupArena: { title: "Startup Arena", name: "Mozzam Kazmi", phone: "+92 305 5375994" },
   volunteers: { title: "Volunteers", name: "Jamil Akram", phone: "+92 344 8843560" },
   sponsorship: { title: "Sponsorship & stalls", name: "Syed Anas Hussaini", phone: "+92 307 9233656" },
   govtColleges: { title: "Government colleges", name: "Raja Yahya", phone: "+92 332 3791577" },
