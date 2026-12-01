@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, FileText, Gauge, Gavel, History, Inbox, ListChecks, LogOut, Mails, Megaphone, Monitor, PiggyBank, ScanLine, Settings, Ticket, TicketCheck, TicketPercent, Users } from "lucide-react";
+import { ExternalLink, FileText, Gauge, Gavel, History, Inbox, ListChecks, LogOut, Mail, Mails, Megaphone, Monitor, PiggyBank, ScanLine, Settings, Ticket, TicketCheck, TicketPercent, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { logout } from "@/app/admin/actions";
@@ -11,6 +11,7 @@ const MAIN = [
   { href: "/admin/submissions", label: "Submissions", icon: Inbox },
   { href: "/admin/pre-events", label: "Qualified teams", icon: ListChecks },
   { href: "/admin/judges", label: "Judge emails", icon: Gavel },
+  { href: "/admin/invitations", label: "Invitations", icon: Mail },
   { href: "/admin/outbox", label: "Email outbox", icon: Mails },
   { href: "/admin/bulk-email", label: "Bulk email", icon: Megaphone },
   { href: "/admin/coupons", label: "Coupons", icon: TicketPercent },

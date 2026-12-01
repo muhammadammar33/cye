@@ -24,6 +24,7 @@ import { bulkEmail, deliverEmail, deliverEmailBatch, judgeEmail, queueEmails, se
 import { sendConfirmation } from "@/lib/confirmation";
 import { focalsOf } from "@/lib/focals";
 import { fillJudgeTemplate, splitEmails } from "@/lib/judgeEmail";
+import { fillInvite } from "@/lib/invitation";
 import { fixEmailTypo, parsePassList, parseRecipients } from "@/lib/bulkEmail";
 import { VOLUNTEER_ROLES } from "@/data/event";
 import { emailPasses, holdersFor, issueForSubmissions, issueManualPass, issueManualPasses, passByToken, passOrigin, revokeForSubmissions } from "@/lib/passes";
@@ -1066,6 +1067,39 @@ export async function sendBulkEmail(_prev: ActionState, form: FormData): Promise
   revalidatePath("/admin/outbox");
   revalidatePath("/admin", "layout");
   return { ok: `Queued ${n} email${n === 1 ? "" : "s"} to ${r.label}. Approve them in Email outbox to send.` };
+}
+
+/* ------------------------------ invitations ------------------------------ */
+
+/** Queues an official invitation (personalised per recipient) to the outbox. Each line is an email, or "Name, email". */
+export async function sendInvitations(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const me = await requireAdmin();
+  const subject = String(form.get("subject") ?? "").trim();
+  const message = String(form.get("message") ?? "").trim();
+  if (!subject || subject.length > 200) return { error: "The subject must be 1 to 200 characters." };
+  if (!message || message.length > 8000) return { error: "The message must be 1 to 8,000 characters." };
+  const parsed = parsePassList(String(form.get("recipients") ?? ""));
+  if (!parsed.entries.length) return { error: 'Add at least one recipient (an email, or "Name, email").' };
+  if (parsed.entries.length > 500) return { error: "That is more than 500 recipients in one send; split it up." };
+  const cc = splitEmails(String(form.get("cc") ?? ""));
+
+  const settings = await getSettings();
+  const ctx = { origin: await passOrigin(), social: settings.social_links };
+  const mails = parsed.entries.map((r) => {
+    const name = r.name ?? "";
+    return {
+      to: r.email,
+      cc: cc.length ? cc : undefined,
+      subject: fillInvite(subject, { name }),
+      html: bulkEmail(ctx, { subject: fillInvite(subject, { name }), message: fillInvite(message, { name }, true) }),
+      replyTo: settings.inboxes.info,
+    };
+  });
+  const n = await queueEmails(mails, { kind: "invitation", label: `Invitation · ${subject} · ${parsed.entries.length} recipient${parsed.entries.length === 1 ? "" : "s"}` });
+  await logActivity(me, "Queued invitations", subject, `${n} recipient${n === 1 ? "" : "s"}${cc.length ? `, cc ${cc.join(", ")}` : ""}`);
+  revalidatePath("/admin/outbox");
+  revalidatePath("/admin", "layout");
+  return { ok: `Queued ${n} invitation${n === 1 ? "" : "s"}. Approve them in Email outbox to send.` };
 }
 
 /* ----------------------------- email outbox ----------------------------- */
