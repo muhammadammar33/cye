@@ -1,7 +1,7 @@
 "use server";
 
 import bcrypt from "bcryptjs";
-import { and, count, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -27,7 +27,8 @@ import { fillJudgeTemplate, splitEmails } from "@/lib/judgeEmail";
 import { fillInvite } from "@/lib/invitation";
 import { fixEmailTypo, parsePassList, parseRecipients } from "@/lib/bulkEmail";
 import { VOLUNTEER_ROLES } from "@/data/event";
-import { emailPasses, holdersFor, issueForSubmissions, issueManualPass, issueManualPasses, passByToken, passOrigin, revokeForSubmissions } from "@/lib/passes";
+import { passFilterConditions, unsentPass } from "@/lib/admin/passQuery";
+import { emailPasses, holdersFor, issueForSubmissions, issueManualPass, issueManualPasses, passByToken, passOrigin, revokeForSubmissions, type Pass } from "@/lib/passes";
 import { isPassCategory, MANUAL_PASS_CATEGORIES, PASS_CATEGORIES, PASS_FOR_TYPE, type PassCategory } from "@/lib/passCategories";
 
 export type ActionState = { error?: string; ok?: string } | undefined;
@@ -505,6 +506,28 @@ export async function sendPassesToList(_prev: ActionState, form: FormData): Prom
 }
 
 /** Sends (or resends) a pass email now. The button reads the pass id from the form; returns sent/failed for its spinner. */
+/**
+ * If a holder's details were edited on their registration since the pass was issued, updates the pass first so
+ * the email goes to the current address (not the one it was issued with). Returns the passes as they now stand.
+ */
+async function refreshHolders(passes: Pass[]): Promise<Pass[]> {
+  const subIds = [...new Set(passes.map((p) => p.submissionId).filter((id): id is number => id != null))];
+  if (!subIds.length) return passes;
+  const db = requireDb();
+  const subs = await db.select({ id: s.submissions.id, data: s.submissions.data }).from(s.submissions).where(inArray(s.submissions.id, subIds));
+  const membersOf = new Map(subs.map((sub) => [sub.id, Array.isArray((sub.data as Record<string, unknown>)?.members) ? ((sub.data as Record<string, unknown>).members as Member[]) : []]));
+  const out: Pass[] = [];
+  for (const pass of passes) {
+    const members = pass.submissionId ? (membersOf.get(pass.submissionId) ?? []) : [];
+    const m = members.find((x) => (x.name ?? "") === pass.name) ?? (members.length === 1 ? members[0] : undefined);
+    if (m && m.email && (m.email.toLowerCase() !== pass.email.toLowerCase() || m.name !== pass.name || (m.institution ?? null) !== pass.institution)) {
+      const [updated] = await db.update(s.passes).set({ name: m.name, email: m.email, institution: m.institution ?? null }).where(eq(s.passes.id, pass.id)).returning();
+      out.push(updated ?? pass);
+    } else out.push(pass);
+  }
+  return out;
+}
+
 export async function resendPass(_prev: ActionState, form: FormData): Promise<ActionState> {
   const me = await requireAdmin();
   const id = Number(form.get("id"));
@@ -512,22 +535,42 @@ export async function resendPass(_prev: ActionState, form: FormData): Promise<Ac
   const db = requireDb();
   const [pass] = await db.select().from(s.passes).where(eq(s.passes.id, id)).limit(1);
   if (!pass || pass.revokedAt) return { error: "This pass is cancelled or no longer exists." };
-  // If the holder's details were edited on the registration since, refresh the pass before emailing so it
-  // goes to the current address (not the one it was issued with).
-  let current = pass;
-  if (pass.submissionId) {
-    const [sub] = await db.select().from(s.submissions).where(eq(s.submissions.id, pass.submissionId)).limit(1);
-    const members = sub && Array.isArray((sub.data as Record<string, unknown>)?.members) ? ((sub.data as Record<string, unknown>).members as Member[]) : [];
-    const m = members.find((x) => (x.name ?? "") === pass.name) ?? (members.length === 1 ? members[0] : undefined);
-    if (m && m.email && (m.email.toLowerCase() !== pass.email.toLowerCase() || m.name !== pass.name || (m.institution ?? null) !== pass.institution)) {
-      const [updated] = await db.update(s.passes).set({ name: m.name, email: m.email, institution: m.institution ?? null }).where(eq(s.passes.id, id)).returning();
-      if (updated) current = updated;
-    }
-  }
+  const [current] = await refreshHolders([pass]);
   const sent = await emailPasses([current], await passOrigin());
   await logActivity(me, "Sent pass", `${current.code} ${current.name}`, sent ? `Emailed to ${current.email}` : "Send failed");
   revalidatePath("/admin", "layout");
   return sent ? { ok: `Pass sent to ${current.email}.` } : { error: "The email could not be sent — see Sent emails for the reason." };
+}
+
+/** Most passes one click of "Email all unsent" sends; the button can be clicked again for the rest. */
+const BULK_PASS_LIMIT = 500;
+
+/** Emails every valid, never-emailed pass that matches the Passes page's current pass-type and search filters. */
+export async function sendUnsentPasses(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const me = await requireAdmin();
+  const rawCategory = String(form.get("category") ?? "");
+  const category = isPassCategory(rawCategory) ? rawCategory : "";
+  const q = String(form.get("q") ?? "").trim().slice(0, 100);
+  const db = requireDb();
+  const where = and(unsentPass, ...passFilterConditions({ category, q }));
+  const [pending, [{ total }]] = await Promise.all([
+    db.select().from(s.passes).where(where).orderBy(asc(s.passes.createdAt), asc(s.passes.id)).limit(BULK_PASS_LIMIT),
+    db.select({ total: count() }).from(s.passes).where(where),
+  ]);
+  if (!pending.length) return { ok: "There are no unsent passes to email." };
+
+  const passes = await refreshHolders(pending);
+  const sent = await emailPasses(passes, await passOrigin());
+  const failed = passes.length - sent;
+  const scope = [category ? PASS_CATEGORIES[category].label : "", q ? `matching "${q}"` : ""].filter(Boolean).join(" ");
+  await logActivity(me, "Sent passes", `${sent} unsent pass${sent === 1 ? "" : "es"}${scope ? ` (${scope})` : ""}`, passes.map((p) => `${p.code} ${p.name}`).join(", ").slice(0, 2000));
+  revalidatePath("/admin", "layout");
+
+  if (!sent) return { error: "The passes could not be sent — see Sent emails for the reason." };
+  const done = `Emailed ${sent} pass${sent === 1 ? "" : "es"}.`;
+  if (failed) return { error: `${done} ${failed} could not be sent — see Sent emails for the reason.` };
+  const left = total - sent;
+  return { ok: left > 0 ? `${done} ${left} more still to send — click again.` : done };
 }
 
 export async function revokePass(id: number) {
