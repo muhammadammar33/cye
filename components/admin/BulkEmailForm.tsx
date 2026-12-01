@@ -64,7 +64,7 @@ export function BulkEmailForm({ roles, groups }: { roles: Role[]; groups: Group[
   const toLabel = mode === "group" ? `${count} ${current?.short ?? "recipients"}` : `${count} recipients`;
 
   function confirmFirst(e: React.FormEvent<HTMLFormElement>) {
-    if (!window.confirm(`Queue this email to ${toLabel}? It is held in Email outbox until you approve it.`)) {
+    if (!window.confirm(`Send this email to ${toLabel} now? Every email is recorded in Sent emails.`)) {
       e.preventDefault();
       return;
     }
@@ -161,7 +161,7 @@ export function BulkEmailForm({ roles, groups }: { roles: Role[]; groups: Group[
         <FormMessage state={state} />
         <SubmitButton pending={pending}>
           <Send className="h-4 w-4" aria-hidden />
-          Queue {count} email{count === 1 ? "" : "s"} for approval
+          Send {count} email{count === 1 ? "" : "s"}
         </SubmitButton>
       </form>
 

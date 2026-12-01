@@ -35,7 +35,7 @@ export default async function BulkEmailPage() {
 
   return (
     <>
-      <PageHeader title="Bulk email" description="Send one email to many people. Pick a website group (a volunteer role or a registration type like Talent Tribute), or paste/upload a list. It is queued to the Email outbox for your approval before anything is sent." />
+      <PageHeader title="Bulk email" description="Send one email to many people. Pick a website group (a volunteer role or a registration type like Talent Tribute), or paste/upload a list. It sends right away, and every email is recorded in Sent emails for you to review." />
       <BulkEmailForm roles={roles} groups={groups} />
     </>
   );

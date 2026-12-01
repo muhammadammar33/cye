@@ -166,9 +166,9 @@ export const contacts = pgTable("contacts", {
 });
 
 /**
- * Outgoing emails held for an admin to approve before they are actually sent. Every email the site produces is
- * written here as 'pending'; the Email outbox page delivers (status 'sent') or skips them. Rows sharing a batchId
- * were produced together (e.g. a bulk pass send) and are approved or skipped as one.
+ * A log of every email the site sends. Each row records the result: 'sent', or 'failed' with the reason in
+ * `error`. The Sent emails page shows this log so an admin can review what went out. Rows sharing a batchId
+ * were produced together (e.g. a bulk pass send).
  */
 export const emailOutbox = pgTable(
   "email_outbox",

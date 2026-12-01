@@ -5,7 +5,7 @@ import { InvitationForm } from "@/components/admin/InvitationForm";
 export default function InvitationsPage() {
   return (
     <>
-      <PageHeader title="Invitations" description="Send an official invitation to CYE 2026. Paste recipients, tailor the wording, and each gets a personalised, branded email — queued to the Email outbox for your approval." />
+      <PageHeader title="Invitations" description="Send an official invitation to CYE 2026. Paste recipients, tailor the wording, and each gets a personalised, branded email, sent right away and recorded in Sent emails." />
       <InvitationForm />
     </>
   );

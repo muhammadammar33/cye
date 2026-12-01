@@ -11,49 +11,83 @@ import { entryIdFor, PASS_CATEGORIES, type PassCategory } from "@/lib/passCatego
 
 type Mail = { to: string | string[]; subject: string; html: string; replyTo?: string; cc?: string[] };
 
-/** A mail plus optional links used only to undo side-effects if it is skipped in the outbox. */
+/** A mail plus optional links recorded on its log row so a pass or confirmation can be traced back to its email. */
 export type QueuedMail = Mail & { passIds?: number[]; confirmSubmissionId?: number };
 export type OutboxMeta = { kind: string; label: string };
 
 /**
- * Writes emails to the outbox as 'pending' instead of sending them: an admin approves or skips them on the Email
- * outbox page. All emails sharing a batch are approved or skipped together. Returns how many were queued.
+ * Delivers each email right away through Resend and records every one in the email log (email_outbox) with its
+ * result: 'sent', or 'failed' with the reason. Emails with a CC go one at a time; the rest go in batches of 100.
+ * Returns how many were sent and how many failed.
  */
-export async function queueEmails(mails: QueuedMail[], meta: OutboxMeta): Promise<number> {
-  if (!mails.length) return 0;
-  if (!db) {
-    console.info(`[email] no database, could not queue ${mails.length} email(s): ${mails.map((m) => `"${m.subject}" to ${m.to}`).join("; ")}`);
-    return 0;
-  }
+async function deliverAndLog(mails: QueuedMail[], meta: OutboxMeta): Promise<{ sent: number; failed: number }> {
+  if (!mails.length) return { sent: 0, failed: 0 };
   const batchId = randomUUID();
-  const rows = mails.flatMap((m) =>
-    (Array.isArray(m.to) ? m.to : [m.to]).map((to) => ({
-      batchId,
-      kind: meta.kind,
-      label: meta.label,
-      recipient: to,
-      cc: m.cc?.length ? m.cc : null,
-      subject: m.subject,
-      html: m.html,
-      replyTo: m.replyTo ?? null,
-      passIds: m.passIds?.length ? m.passIds : null,
-      confirmSubmissionId: m.confirmSubmissionId ?? null,
-    })),
-  );
-  await db.insert(s.emailOutbox).values(rows);
-  return rows.length;
+  const log: (typeof s.emailOutbox.$inferInsert)[] = [];
+  const record = (m: QueuedMail, r: { ok: boolean; error?: string }) => {
+    for (const to of Array.isArray(m.to) ? m.to : [m.to]) {
+      log.push({
+        batchId,
+        kind: meta.kind,
+        label: meta.label,
+        recipient: to,
+        cc: m.cc?.length ? m.cc : null,
+        subject: m.subject,
+        html: m.html,
+        replyTo: m.replyTo ?? null,
+        passIds: m.passIds?.length ? m.passIds : null,
+        confirmSubmissionId: m.confirmSubmissionId ?? null,
+        status: r.ok ? "sent" : "failed",
+        error: r.ok ? null : (r.error ?? "Delivery failed").slice(0, 2000),
+        sentAt: new Date(),
+      });
+    }
+  };
+  const recipientCount = (m: QueuedMail) => (Array.isArray(m.to) ? m.to.length : 1);
+  let sent = 0;
+  let failed = 0;
+  const withCc = mails.filter((m) => m.cc?.length);
+  const plain = mails.filter((m) => !m.cc?.length);
+  for (let i = 0; i < plain.length; i += 100) {
+    const chunk = plain.slice(i, i + 100);
+    const r = await deliverEmailBatch(chunk);
+    for (const m of chunk) {
+      record(m, r);
+      if (r.ok) sent += recipientCount(m);
+      else failed += recipientCount(m);
+    }
+    if (i + 100 < plain.length) await new Promise((res) => setTimeout(res, 1000));
+  }
+  for (const m of withCc) {
+    const r = await deliverEmail(m);
+    record(m, r);
+    if (r.ok) sent += recipientCount(m);
+    else failed += recipientCount(m);
+  }
+  if (!db) {
+    console.info(`[email] no database, could not log ${log.length} email(s)`);
+    return { sent, failed };
+  }
+  if (log.length) await db.insert(s.emailOutbox).values(log);
+  return { sent, failed };
 }
 
-/** Queues one email for approval. Returns true when queued. Keeps the old name so callers are unchanged. */
+/** Sends emails immediately and records each in the log. Returns how many were sent and how many failed. */
+export async function sendEmails(mails: QueuedMail[], meta: OutboxMeta): Promise<{ sent: number; failed: number }> {
+  return deliverAndLog(mails, meta);
+}
+
+/** Sends one email now and logs it. Returns true when it was delivered. */
 export async function sendEmail(mail: QueuedMail, meta?: OutboxMeta): Promise<boolean> {
-  const n = await queueEmails([mail], meta ?? { kind: "email", label: mail.subject });
-  return n > 0;
+  const { sent } = await deliverAndLog([mail], meta ?? { kind: "email", label: mail.subject });
+  return sent > 0;
 }
 
-/** Queues a batch of emails for approval (one outbox batch). Returns true when queued. */
+/** Sends a batch of emails now and logs them. Returns true when they were all delivered. */
 export async function sendEmailBatch(mails: QueuedMail[], meta?: OutboxMeta): Promise<boolean> {
-  const n = await queueEmails(mails, meta ?? { kind: "email", label: mails[0] ? `${mails.length} × ${mails[0].subject}` : "emails" });
-  return n > 0;
+  if (!mails.length) return true;
+  const { sent, failed } = await deliverAndLog(mails, meta ?? { kind: "email", label: mails[0] ? `${mails.length} × ${mails[0].subject}` : "emails" });
+  return failed === 0 && sent > 0;
 }
 
 /** Absolute site origin for links and images in emails (the request origin, so previews work too). */
@@ -416,13 +450,13 @@ ${entranceTips("visitor")}
   });
 }
 
-/** Delivers up to 100 emails in one Resend call (the real send, used by the Email outbox). Never throws. */
-export async function deliverEmailBatch(mails: Mail[]): Promise<boolean> {
-  if (!mails.length) return true;
+/** Delivers up to 100 emails in one Resend call. Never throws; returns the reason on failure. */
+export async function deliverEmailBatch(mails: Mail[]): Promise<{ ok: boolean; error?: string }> {
+  if (!mails.length) return { ok: true };
   const key = process.env.RESEND_API_KEY;
   if (!key) {
-    console.info(`[email] RESEND_API_KEY not set, skipped ${mails.length} email(s): ${mails.map((m) => `"${m.subject}" to ${m.to}`).join("; ")}`);
-    return false;
+    console.info(`[email] RESEND_API_KEY not set, skipped ${mails.length} email(s)`);
+    return { ok: false, error: "Email is not configured on the server (no RESEND_API_KEY)." };
   }
   const from = process.env.EMAIL_FROM || "Capital Youth Expo <noreply@capitalyouthexpo.com>";
   try {
@@ -431,20 +465,24 @@ export async function deliverEmailBatch(mails: Mail[]): Promise<boolean> {
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify(mails.map((m) => ({ from, to: m.to, subject: m.subject, html: m.html, reply_to: m.replyTo }))),
     });
-    if (!res.ok) console.error(`[email] Resend batch ${res.status}: ${await res.text()}`);
-    return res.ok;
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      console.error(`[email] Resend batch ${res.status}: ${text}`);
+      return { ok: false, error: `Resend ${res.status}: ${text.slice(0, 500)}`.trim() };
+    }
+    return { ok: true };
   } catch (err) {
     console.error("[email] batch send failed", err);
-    return false;
+    return { ok: false, error: err instanceof Error ? err.message : "The send request failed." };
   }
 }
 
-/** Delivers one email through Resend (the real send, used by the Email outbox). Never throws. */
-export async function deliverEmail(mail: Mail): Promise<boolean> {
+/** Delivers one email through Resend (used for emails that carry a CC). Never throws; returns the reason on failure. */
+export async function deliverEmail(mail: Mail): Promise<{ ok: boolean; error?: string }> {
   const key = process.env.RESEND_API_KEY;
   if (!key) {
     console.info(`[email] RESEND_API_KEY not set, skipped "${mail.subject}" to ${mail.to}`);
-    return false;
+    return { ok: false, error: "Email is not configured on the server (no RESEND_API_KEY)." };
   }
   try {
     const res = await fetch("https://api.resend.com/emails", {
@@ -459,10 +497,14 @@ export async function deliverEmail(mail: Mail): Promise<boolean> {
         ...(mail.cc?.length ? { cc: mail.cc } : {}),
       }),
     });
-    if (!res.ok) console.error(`[email] Resend ${res.status}: ${await res.text()}`);
-    return res.ok;
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      console.error(`[email] Resend ${res.status}: ${text}`);
+      return { ok: false, error: `Resend ${res.status}: ${text.slice(0, 500)}`.trim() };
+    }
+    return { ok: true };
   } catch (err) {
     console.error("[email] send failed", err);
-    return false;
+    return { ok: false, error: err instanceof Error ? err.message : "The send request failed." };
   }
 }

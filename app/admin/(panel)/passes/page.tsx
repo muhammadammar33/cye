@@ -1,5 +1,6 @@
 import { and, count, desc, eq, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
-import { resendPass, revokePass, sendMissingPasses } from "@/app/admin/actions";
+import { revokePass, sendMissingPasses } from "@/app/admin/actions";
+import { PassSendButton } from "@/components/admin/PassSendButton";
 import { ManualPassForm } from "@/components/admin/PassForms";
 import { formatDate, PageHeader } from "@/components/admin/StatusBadge";
 import { ConfirmForm, inputClass } from "@/components/admin/ui";
@@ -265,11 +266,7 @@ export default async function PassesPage({ searchParams }: { searchParams: Promi
                         </a>
                         {!p.revokedAt ? (
                           <>
-                            <form action={resendPass.bind(null, p.id)}>
-                              <button type="submit" className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-                                {p.emailedAt ? "Resend" : "Send"}
-                              </button>
-                            </form>
+                            <PassSendButton id={p.id} emailed={Boolean(p.emailedAt)} />
                             <ConfirmForm action={revokePass.bind(null, p.id)} message={`Cancel pass ${p.code} for ${p.name}? It will show as cancelled at the gate.`}>
                               <button type="submit" className="rounded-lg border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-600 hover:bg-red-50">
                                 Cancel
