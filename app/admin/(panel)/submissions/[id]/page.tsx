@@ -2,7 +2,8 @@ import { asc, eq } from "drizzle-orm";
 import { ArrowLeft, Mail, MessageCircle, Phone, Ticket, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { deleteSubmission, makeTeamLead, removeTeamMember, resendPass, updateSubmission } from "@/app/admin/actions";
+import { deleteSubmission, makeTeamLead, removeTeamMember, updateSubmission } from "@/app/admin/actions";
+import { PassSendButton } from "@/components/admin/PassSendButton";
 import { AddMemberForm } from "@/components/admin/AddMemberForm";
 import { ChangeCompetitionForm } from "@/components/admin/ChangeCompetitionForm";
 import { TeamNameForm } from "@/components/admin/TeamNameForm";
@@ -293,11 +294,9 @@ export default async function SubmissionPage({ params }: { params: Promise<{ id:
                         <p className="mt-1 font-semibold text-cye-ink">{p.name}</p>
                         <p className="text-xs text-slate-500">{p.email}</p>
                         {!p.revokedAt ? (
-                          <form action={resendPass.bind(null, p.id)} className="mt-2">
-                            <button type="submit" className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-                              {p.emailedAt ? "Resend email" : "Send email"}
-                            </button>
-                          </form>
+                          <div className="mt-2">
+                            <PassSendButton id={p.id} emailed={Boolean(p.emailedAt)} label={p.emailedAt ? "Resend email" : "Send email"} />
+                          </div>
                         ) : null}
                       </li>
                     );

@@ -12,7 +12,7 @@ const MAIN = [
   { href: "/admin/pre-events", label: "Qualified teams", icon: ListChecks },
   { href: "/admin/judges", label: "Judge emails", icon: Gavel },
   { href: "/admin/invitations", label: "Invitations", icon: Mail },
-  { href: "/admin/outbox", label: "Email outbox", icon: Mails },
+  { href: "/admin/outbox", label: "Sent emails", icon: Mails },
   { href: "/admin/bulk-email", label: "Bulk email", icon: Megaphone },
   { href: "/admin/coupons", label: "Coupons", icon: TicketPercent },
   { href: "/admin/prizes", label: "Prize recovery", icon: PiggyBank },
@@ -22,7 +22,7 @@ const MAIN = [
   { href: "/admin/attendance", label: "Live attendance", icon: Monitor },
 ];
 
-export function AdminNav({ content, name, newCount, pendingEmails }: { content: { key: string; label: string }[]; name: string; newCount: number; pendingEmails: number }) {
+export function AdminNav({ content, name, newCount }: { content: { key: string; label: string }[]; name: string; newCount: number }) {
   const pathname = usePathname();
   const isActive = (href: string, exact?: boolean) => (exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
   const link = (href: string, active: boolean) =>
@@ -36,9 +36,6 @@ export function AdminNav({ content, name, newCount, pendingEmails }: { content: 
           {label}
           {href === "/admin/submissions" && newCount > 0 ? (
             <span className="ml-auto rounded-full bg-cye-orange px-2 py-0.5 text-[11px] font-bold text-white">{newCount}</span>
-          ) : null}
-          {href === "/admin/outbox" && pendingEmails > 0 ? (
-            <span className="ml-auto rounded-full bg-cye-orange px-2 py-0.5 text-[11px] font-bold text-white">{pendingEmails}</span>
           ) : null}
         </Link>
       ))}

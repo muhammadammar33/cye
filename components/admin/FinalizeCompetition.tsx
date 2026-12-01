@@ -39,7 +39,7 @@ export function FinalizeCompetition({ competitions }: { competitions: { name: st
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <h2 className="font-heading text-lg font-extrabold text-cye-blue">Finalize a competition</h2>
       <p className="mb-4 mt-1 text-sm text-slate-500">
-        Paste the emails of the teams that qualified — they&apos;re marked Qualified and their Competitor passes go to the Email outbox. Then disqualify whoever is still pending.
+        Paste the emails of the teams that qualified — they&apos;re marked Qualified and their Competitor passes are emailed right away. Then disqualify whoever is still pending.
       </p>
 
       <label className="block text-xs font-semibold text-slate-700">

@@ -20,7 +20,7 @@ export function SendPassesForm({ categories }: { categories: { key: PassCategory
   const label = PASS_CATEGORIES[category].label;
 
   function confirmFirst(e: React.FormEvent<HTMLFormElement>) {
-    if (!window.confirm(`Issue ${parsed.entries.length} ${label} pass${parsed.entries.length === 1 ? "" : "es"}? The emails are held in Email outbox until you approve them.`)) {
+    if (!window.confirm(`Issue ${parsed.entries.length} ${label} pass${parsed.entries.length === 1 ? "" : "es"}? The pass emails send right away.`)) {
       e.preventDefault();
       return;
     }
@@ -71,7 +71,7 @@ export function SendPassesForm({ categories }: { categories: { key: PassCategory
           </span>
         </div>
         {parsed.invalid.length ? <p className="text-xs text-red-600">Invalid lines: {parsed.invalid.slice(0, 5).join(" · ")}{parsed.invalid.length > 5 ? "…" : ""}</p> : null}
-        <p className="text-xs text-slate-500">Email-only lines borrow the name from a matching website registration. Anyone who already holds a valid {label} pass is skipped. Nothing sends until you approve it in Email outbox.</p>
+        <p className="text-xs text-slate-500">Email-only lines borrow the name from a matching website registration. Anyone who already holds a valid {label} pass is skipped. Every email is recorded in Sent emails.</p>
         <FormMessage state={state} />
         <SubmitButton pending={pending}>
           <Ticket className="h-4 w-4" aria-hidden />
@@ -85,7 +85,7 @@ export function SendPassesForm({ categories }: { categories: { key: PassCategory
           <li><span className="font-semibold text-slate-800">1.</span> Pick the pass type and paste your candidates — one per line.</li>
           <li><span className="font-semibold text-slate-800">2.</span> A bare email works if the person already registered on the site (their name is pulled automatically). For offline people, write <span className="rounded bg-slate-100 px-1 font-mono text-xs">Name, email</span>.</li>
           <li><span className="font-semibold text-slate-800">3.</span> Each person gets a <span className="font-semibold">{label}</span> pass with its own QR code. Duplicates (anyone who already has one) are skipped.</li>
-          <li><span className="font-semibold text-slate-800">4.</span> The pass emails land in <span className="font-semibold">Email outbox</span> — review the sample and approve to send.</li>
+          <li><span className="font-semibold text-slate-800">4.</span> The pass emails send right away; review them any time in <span className="font-semibold">Sent emails</span>.</li>
         </ol>
         <p className="mt-4 rounded-xl bg-cye-mist px-3 py-2 text-xs text-slate-600">To stop a pass working at the gate later, cancel it on the <span className="font-semibold">Passes</span> page.</p>
       </section>

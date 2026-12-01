@@ -23,7 +23,7 @@ export function InvitationForm() {
 
   function confirmFirst(e: React.FormEvent<HTMLFormElement>) {
     if (!parsed.entries.length) return;
-    if (!window.confirm(`Queue ${parsed.entries.length} invitation${parsed.entries.length === 1 ? "" : "s"}? They are held in Email outbox until you approve them.`)) {
+    if (!window.confirm(`Send ${parsed.entries.length} invitation${parsed.entries.length === 1 ? "" : "s"} now? Each is recorded in Sent emails.`)) {
       e.preventDefault();
       return;
     }
@@ -76,7 +76,7 @@ export function InvitationForm() {
         <div className="flex flex-wrap items-center gap-2">
           <SubmitButton pending={pending}>
             <Send className="h-4 w-4" aria-hidden />
-            Queue {parsed.entries.length || ""} invitation{parsed.entries.length === 1 ? "" : "s"} for approval
+            Send {parsed.entries.length || ""} invitation{parsed.entries.length === 1 ? "" : "s"}
           </SubmitButton>
           <button
             type="button"
