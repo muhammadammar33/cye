@@ -126,6 +126,7 @@ textarea.inp{resize:vertical;min-height:70px}
 .team-card .head{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
 .team-card h2{font-size:clamp(24px,2.6vw,32px);font-weight:700;margin:8px 0 2px}
 .team-card .inst{color:var(--muted);font-weight:500}
+.team-card .about{margin:12px 0 0;color:var(--text);font-size:14px;line-height:1.55;max-width:78ch;white-space:pre-line}
 .team-card .nav{margin-left:auto;display:flex;gap:8px}
 .members{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
 .members span{background:var(--blue-50);color:var(--blue);font-weight:600;font-size:13px;padding:5px 11px;border-radius:999px}
@@ -515,6 +516,7 @@ footer{border-top:1px solid var(--line);background:#fff;margin-top:40px}
           <div class="fgrid">
             <div class="full"><label class="f" for="fName">Team name *</label><input class="inp" id="fName" required maxlength="80"></div>
             <div class="full"><label class="f" for="fProject">Project / prototype name</label><input class="inp" id="fProject" maxlength="100"></div>
+            <div class="full"><label class="f" for="fSummary">Project summary (shown to judges)</label><textarea class="inp" id="fSummary" rows="3" maxlength="1500"></textarea></div>
             <div class="full"><label class="f" for="fInst">University / college</label><input class="inp" id="fInst" maxlength="120"></div>
             <div class="full"><label class="f" for="fTrack">Track *</label><select class="inp" id="fTrack" required></select></div>
             <div><label class="f" for="fSlot">Pitch slot</label><input class="inp" id="fSlot" type="time"></div>
@@ -533,7 +535,7 @@ footer{border-top:1px solid var(--line);background:#fff;margin-top:40px}
         </form>
         <details class="imp">
           <summary>Import roster from CSV</summary>
-          <p class="sub">Header row with any of: <code>team</code>, <code>project</code>, <code>institution</code>, <code>track</code> (1–6 or name), <code>members</code> (separated by <code>;</code>), <code>slot</code> (HH:MM), <code>code</code>, <code>repo</code>, <code>demo</code>, <code>video</code>, <code>deck</code>. A Google-Form / Sheets export works.</p>
+          <p class="sub">Header row with any of: <code>team</code>, <code>project</code>, <code>summary</code>, <code>institution</code>, <code>track</code> (1–6 or name), <code>members</code> (separated by <code>;</code>), <code>slot</code> (HH:MM), <code>code</code>, <code>repo</code>, <code>demo</code>, <code>video</code>, <code>deck</code>. A Google-Form / Sheets export works.</p>
           <textarea class="inp" id="csvIn" rows="5" placeholder="team,institution,track,members,slot,repo&#10;Byte Builders,NUST,2,Ali; Sara; Hamza,10:00,https://github.com/…"></textarea>
           <div class="row" style="margin-top:10px">
             <button class="btn sm blue" id="csvGo"><svg class="i"><use href="#i-up"/></svg>Import pasted CSV</button>
@@ -798,6 +800,7 @@ function renderTeamCard(t) {
         <div class="row">${pill(t.track)}${t.code ? `<span class="pill" style="background:var(--mist);color:var(--muted)">${esc(t.code)}</span>` : ''}${t.slot ? `<span class="pill" style="background:var(--orange-50);color:var(--orange)">${icon('clock')}${esc(t.slot)}</span>` : ''}</div>
         <h2>${esc(t.name)}</h2>
         <div class="inst">${t.project ? `<b style="color:var(--ink)">${esc(t.project)}</b> · ` : ''}${esc(t.inst || 'Institution not set')}</div>
+        ${t.summary ? `<p class="about">${esc(t.summary)}</p>` : ''}
       </div>
       <div class="nav">
         <button class="iconbtn" id="prevT" title="Previous team" ${i<=0?'disabled':''}>${icon('left')}</button>
@@ -979,7 +982,7 @@ function renderTeams() {
 const F = ['Name','Project','Inst','Track','Slot','Code','Members','Repo','Demo','Video','Deck'];
 function editTeam(id) {
   const t = S.teams.find(x => x.id === id); editing = id;
-  $('#fName').value = t.name; $('#fProject').value = t.project||''; $('#fInst').value = t.inst||''; $('#fTrack').value = t.track;
+  $('#fName').value = t.name; $('#fProject').value = t.project||''; $('#fSummary').value = t.summary||''; $('#fInst').value = t.inst||''; $('#fTrack').value = t.track;
   $('#fSlot').value = t.slot||''; $('#fCode').value = t.code||''; $('#fMembers').value = (t.members||[]).join('\n');
   $('#fRepo').value = t.repo||''; $('#fDemo').value = t.demo||''; $('#fVideo').value = t.video||''; $('#fDeck').value = t.deck||'';
   $('#formTitle').innerHTML = icon('edit') + 'Edit team'; $('#fSubmit').innerHTML = icon('check') + 'Save changes'; $('#fCancel').hidden = false;
@@ -993,7 +996,7 @@ $('#teamForm').onsubmit = e => {
   if (members.length > 5) { $('#fErr').textContent = 'Rulebook allows a maximum of 5 members per team.'; return; }
   const name = $('#fName').value.trim();
   if (S.teams.some(t => t.name.toLowerCase() === name.toLowerCase() && t.id !== editing)) { $('#fErr').textContent = 'A team with this name already exists.'; return; }
-  const data = {name, project:$('#fProject').value.trim(), inst:$('#fInst').value.trim(), track:+$('#fTrack').value, slot:$('#fSlot').value, code:$('#fCode').value.trim(),
+  const data = {name, project:$('#fProject').value.trim(), summary:$('#fSummary').value.trim(), inst:$('#fInst').value.trim(), track:+$('#fTrack').value, slot:$('#fSlot').value, code:$('#fCode').value.trim(),
     members, repo:$('#fRepo').value.trim(), demo:$('#fDemo').value.trim(), video:$('#fVideo').value.trim(), deck:$('#fDeck').value.trim(), updated:Date.now()};
   if (editing) Object.assign(S.teams.find(t => t.id === editing), data);
   else S.teams.push({id:uid(), status:'waiting', checks:{}, ...data});
@@ -1020,7 +1023,7 @@ function importCSV(txt) {
   const rows = parseCSV(txt); if (rows.length < 2) return toast('No rows found');
   const h = rows[0].map(x => x.trim().toLowerCase());
   const col = (...names) => h.findIndex(x => names.some(n => x.includes(n)));
-  const ix = {name:col('team name','team'), project:col('project','prototype','idea'), inst:col('institution','university','college'), track:col('track'), members:col('member'),
+  const ix = {name:col('team name','team'), project:col('project','prototype','idea'), summary:col('summary','description','about','details'), inst:col('institution','university','college'), track:col('track'), members:col('member'),
     slot:col('slot','time'), code:col('code','id'), repo:col('repo','github'), demo:col('demo','deploy','live'), video:col('video'), deck:col('deck','slide','ppt')};
   if (ix.name < 0) return toast('CSV needs a "team" column');
   let add = 0, upd = 0;
@@ -1029,7 +1032,7 @@ function importCSV(txt) {
     const name = g('name'); if (!name) return;
     const slotRaw = g('slot'), m = slotRaw.match(/(\d{1,2})[:.](\d{2})\s*(am|pm)?/i);
     let slot = ''; if (m) { let hh = +m[1]; if (m[3]) { if (/pm/i.test(m[3]) && hh < 12) hh += 12; if (/am/i.test(m[3]) && hh === 12) hh = 0; } slot = String(hh).padStart(2,'0') + ':' + m[2]; }
-    const data = {name, project:g('project'), inst:g('inst'), track:guessTrack(g('track')), slot, code:g('code'), members:g('members').split(/;|\n|\|/).map(s=>s.trim()).filter(Boolean).slice(0,5),
+    const data = {name, project:g('project'), summary:g('summary'), inst:g('inst'), track:guessTrack(g('track')), slot, code:g('code'), members:g('members').split(/;|\n|\|/).map(s=>s.trim()).filter(Boolean).slice(0,5),
       repo:g('repo'), demo:g('demo'), video:g('video'), deck:g('deck'), updated:Date.now()};
     const ex = S.teams.find(t => t.name.toLowerCase() === name.toLowerCase());
     if (ex) { Object.keys(data).forEach(k => { if (data[k] && (!Array.isArray(data[k]) || data[k].length)) ex[k] = data[k]; }); upd++; }
