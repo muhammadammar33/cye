@@ -1,0 +1,159 @@
+[
+ {
+  "id": "hk-01",
+  "code": "HK-01",
+  "name": "Initial Commit",
+  "project": "NazarAI",
+  "summary": "Diabetic retinopathy screening from a single fundus photo. EfficientNet-B3 trained on 33,229 real photos (APTOS2019 + EyePACS), validated on a held-out external dataset never seen in training (IDRiD, 516 photos): 99.4% sensitivity, AUC 0.984, deliberately over-refers for safety. Runs on CPU in 0.45s/photo (no GPU needed), with Grad-CAM explainability, bad-quality photo rejection, and a referral loop with specialist worklist and outcome recording.",
+  "inst": "Institute of Space Technology",
+  "track": 2,
+  "slot": "09:00",
+  "members": [
+   "Mohid Fida",
+   "Muhammad Huzaifa",
+   "Hassan Ali",
+   "Maavia Khalid"
+  ]
+ },
+ {
+  "id": "hk-02",
+  "code": "HK-02",
+  "name": "OMNIX",
+  "project": "Spray Se Pehle",
+  "summary": "Independent pesticide-spray advisor for cotton/wheat farmers. AI only identifies pest/disease from a leaf photo; all dose/spray decisions come from official Punjab Agriculture Department thresholds, never the AI. Checks the weather window, photographs the dealer's bottle to flag mis-sold products against the active-ingredient list, and maintains a crowdsourced outbreak map across 61 tehsils.",
+  "inst": "Bahria University H-11",
+  "track": 4,
+  "slot": "09:20",
+  "members": [
+   "Muhammad Dawood Ali Khan",
+   "Abdul Hannan Muhammad",
+   "Muhammad Ali",
+   "Areeba Syed",
+   "Syeda Rida e Zainab"
+  ]
+ },
+ {
+  "id": "hk-03",
+  "code": "HK-03",
+  "name": "CR7",
+  "project": "Awaaz - AI-Powered Civic Governance Platform",
+  "summary": "Voice-first civic complaint platform piloted against real Islamabad agencies (CDA/IESCO/WASA/SNGPL). Targets the \"ghost closure\" problem of contractors closing tickets without real repairs, using before/after photo verification with fail-closed logic, duplicate-report clustering, and a mayor's civic-health dashboard with contractor payout freezing. Trilingual, with offline fallback.",
+  "inst": "FAST Islamabad",
+  "track": 6,
+  "slot": "09:40",
+  "members": [
+   "Taimoor Ahmad"
+  ]
+ },
+ {
+  "id": "hk-04",
+  "code": "HK-04",
+  "name": "Team Omni",
+  "project": "AquaLedger",
+  "summary": "Community groundwater-depth and water-quality intelligence platform fusing four real named datasets (national mouza census, long-term observation wells, satellite gravity data, national water-quality baselines) with live community well readings. Produces explainable depth forecasting with confidence bands up to 7 years ahead, plus WHO-aligned water-quality screening and a trilingual chatbot/WhatsApp bot.",
+  "inst": "Institute of Space Technology",
+  "track": 4,
+  "slot": "10:00",
+  "members": [
+   "M Taha",
+   "M Saad Ali",
+   "M Usman Tahir",
+   "Sarim Chaudhry"
+  ]
+ },
+ {
+  "id": "hk-05",
+  "code": "HK-05",
+  "name": "404 NOT FOUND",
+  "project": "BiteLine",
+  "summary": "Snakebite/dog-bite medicine locator grounded in real statistics (8,200 snakebite + 1,000 rabies deaths/year in Pakistan) and a cited real October 2026 Rawalpindi vaccine-shortage incident. Three synced screens (family helper, hospital console, district office) rank hospitals by actual expected time-to-treatment (cold-chain/fridge status + doctor availability), not raw distance, with a district-level optimization solver for vial allocation.",
+  "inst": "Air University",
+  "track": 2,
+  "slot": "10:20",
+  "members": [
+   "Wania Rahman",
+   "Abdul Raheem",
+   "M. Usaidullah Rehan",
+   "Insha Khan"
+  ]
+ },
+ {
+  "id": "hk-06",
+  "code": "HK-06",
+  "name": "Team Khabardar",
+  "project": "Khabardar",
+  "summary": "Flood early-warning system grounded in a cited real survey (1,207 households after the Aug 2025 Buner/Swat/Shangla floods - 85/100 got no warning). Fuses five real data sources (rain forecast, river discharge, NASA satellite flood water, rain-from-space, soil wetness) into a 0-100 risk score; auto-sends multi-sensory bilingual alerts (siren/vibration/voice/text with nearest safe point and route) after a human-cancellable 10-second countdown, with SMS fallback for keypad phones.",
+  "inst": "SZABIST",
+  "track": 4,
+  "slot": "10:55",
+  "members": [
+   "Mian Eesa Aasim",
+   "Dua Adil",
+   "Adil Yaseen",
+   "Mansoor Rehman"
+  ]
+ },
+ {
+  "id": "hk-07",
+  "code": "HK-07",
+  "name": "DukaanOS",
+  "project": "DukaanOS",
+  "summary": "Zero-literacy voice-first financial OS for Pakistan's 800,000+ kiryana stores. Handles rapid code-switched Urdu/Punjabi/English orders via walkie-talkie voice mode; AI only extracts structured mentions, never computes money - deterministic engines do all arithmetic (phonetic name matching, desi-units conversion, integer-paisa math), compiling exact double-entry books with a tamper-evident hash-chained ledger.",
+  "inst": "NUST",
+  "track": 3,
+  "slot": "11:15",
+  "members": [
+   "Abdul Rehman",
+   "Muhammad Kaleem Sajjad",
+   "Muhammad Suleman Tariq",
+   "Muhammad Usman Ansari",
+   "Muhammad Jalal Khan"
+  ]
+ },
+ {
+  "id": "hk-08",
+  "code": "HK-08",
+  "name": "Puckkybtaya",
+  "project": "Khabardar (house-level)",
+  "summary": "House-level (not district-level) flood risk warning, grounded in the real 2022 floods (33M people affected). Compares free GloFAS river forecasts at 235 points on 20 rivers against each river's own 24-year history (1997-2021); in two showcase districts (Nowshera, Dadu) mapped 44,000 real buildings (Google Open Buildings) with height-above-river (Copernicus DEM) and real 2022 flood ground truth (UNOSAT) to compute a house-level risk score. Rigorously backtested against real historical flood peaks and ground-truth flooding data.",
+  "inst": "NUST",
+  "track": 4,
+  "slot": "11:35",
+  "members": [
+   "Muhammad Abdullah",
+   "Syed Abdul Hasib",
+   "M. Ibrahim Awab"
+  ]
+ },
+ {
+  "id": "hk-09",
+  "code": "HK-09",
+  "name": "SYNQ5",
+  "project": "FieldSight",
+  "summary": "Deterministic FAO-56 soil-water model combined with satellite imagery and weather data; AI is used only for translation (anti-hallucination design), with Urdu voice output for low-literacy farmers. Requires no additional hardware.",
+  "inst": "COMSATS University Islamabad",
+  "track": 4,
+  "slot": "11:55",
+  "members": [
+   "Mohammad Anas Kamran",
+   "Hania Zaki",
+   "Izzah Ahmed",
+   "Ahmad Hassan",
+   "Arfa Zia"
+  ]
+ },
+ {
+  "id": "hk-10",
+  "code": "HK-10",
+  "name": "Algololos",
+  "project": "Imdaad",
+  "summary": "Real-time Urdu-first emergency dispatch platform for Rawalpindi/Islamabad: push-to-talk Urdu voice + live calls, speech recognition + structured triage citing verbatim Urdu transcript quotes as audit evidence, dynamic mid-call hazard re-evaluation, local gazetteer landmark matching across Urdu script/Roman Urdu/English aliases, and real-road-network ETA ranking with strict human-in-the-loop dispatch.",
+  "inst": "NUST",
+  "track": 5,
+  "slot": "12:15",
+  "members": [
+   "Muhammad Abdullah Rana",
+   "Annan Khan"
+  ]
+ }
+]

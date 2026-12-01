@@ -430,10 +430,10 @@ footer{border-top:1px solid var(--line);background:#fff;margin-top:40px}
     <div id="stageEmpty" class="card empty" hidden>
       <img src="/brand/cye-emblem.png" alt="">
       <h3>No finalist teams yet</h3>
-      <p>Add the Grand Finale teams on the <b>Teams</b> tab, import a roster, or load demo teams to try the console.</p>
+      <p>Load the Grand Finale finalists, or add teams on the <b>Teams</b> tab.</p>
       <div class="row" style="justify-content:center;margin-top:14px">
         <button class="btn primary" data-goto="teams"><svg class="i"><use href="#i-plus"/></svg>Add teams</button>
-        <button class="btn" id="demoBtn1">Load demo teams</button>
+        <button class="btn" id="demoBtn1">Load finalists</button>
       </div>
     </div>
 
@@ -548,7 +548,7 @@ footer{border-top:1px solid var(--line);background:#fff;margin-top:40px}
         <div class="row" style="justify-content:space-between;margin-bottom:8px">
           <h3><svg class="i"><use href="#i-users"/></svg>Finalists <span class="sub" id="teamsCount" style="font-family:var(--body);font-weight:500"></span></h3>
           <div class="row">
-            <button class="btn sm ghost" id="demoBtn2">Load demo teams</button>
+            <button class="btn sm ghost" id="demoBtn2">Load finalists</button>
             <button class="btn sm danger" id="wipeBtn"><svg class="i"><use href="#i-trash"/></svg>Reset all data</button>
           </div>
         </div>
@@ -971,7 +971,7 @@ function renderTeams() {
       <td>${pill(t.track)}</td><td>${(t.members||[]).length}</td><td>${lk}/4</td>
       <td><span class="sm" style="${isOut(t)?'color:var(--bad);font-weight:600':''}">${st}</span></td>
       <td style="white-space:nowrap;text-align:right"><button class="iconbtn" data-e="${t.id}" title="Edit">${icon('edit')}</button> <button class="iconbtn del" data-d="${t.id}" title="Delete">${icon('trash')}</button></td></tr>`;
-  }).join('') + '</tbody>' : `<tr><td class="empty"><img src="${$('.brand img').src}" alt=""><h3>No teams yet</h3>Add finalists with the form, import a CSV, or load demo teams.</td></tr>`;
+  }).join('') + '</tbody>' : `<tr><td class="empty"><img src="${$('.brand img').src}" alt=""><h3>No teams yet</h3>Load the finalists, add a team with the form, or import a CSV.</td></tr>`;
   $$('[data-e]').forEach(b => b.onclick = () => editTeam(b.dataset.e));
   $$('[data-d]').forEach(b => b.onclick = () => {
     const t = S.teams.find(x => x.id === b.dataset.d);
@@ -1043,25 +1043,24 @@ function importCSV(txt) {
 $('#csvGo').onclick = () => importCSV($('#csvIn').value);
 $('#csvFile').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(importCSV); e.target.value = ''; };
 
-function loadDemo() {
-  if (S.teams.length && !confirm('Add 8 demo teams to the existing list?')) return;
-  const demo = [
-    ['Demo · Sabaq AI','Adaptive Urdu–English tutor',1,'09:30',['Hira','Usman','Fatima']],
-    ['Demo · ScreenSehat','Phone-camera anaemia screening',2,'09:40',['Ahmed','Zainab','Bilal','Maryam']],
-    ['Demo · Kiryana Ledger','Voice-first SME bookkeeping',3,'09:50',['Ali','Noor']],
-    ['Demo · Fasal Watch','Satellite crop-stress alerts',4,'10:00',['Hamza','Ayesha','Saad','Iqra','Taha']],
-    ['Demo · Awaz Saathi','Punjabi voice assistant for elders',5,'10:10',['Mehak','Danish','Rafay']],
-    ['Demo · CampusShield','Phishing detector for students',6,'10:20',['Areeb','Komal']],
-    ['Demo · Kitaab Swap','Peer textbook exchange',1,'10:30',['Shayan','Laiba','Umer']],
-    ['Demo · Paani Meter','IoT water-usage monitor',4,'10:40',['Haris','Sana','Fahad','Anum']],
-  ];
-  demo.forEach(([name,project,track,slot,members],k) => { if (!S.teams.some(t => t.name === name)) S.teams.push({id:uid(), name, project, inst:'Demo University', track, slot, code:'HK-'+String(k+1).padStart(2,'0'), members, repo:'https://github.com/', demo:'', video:'', deck:'', status:'waiting', checks:{}, updated:Date.now()}); });
-  save(); renderAll(); toast('Demo teams loaded');
+/* The Grand Finale finalists ship with the page (hackathon-finalists.json) with fixed ids, so every judge's
+   laptop has the same teams and exported score files merge cleanly. Only teams not already here are added. */
+async function loadFinalists(auto) {
+  let list;
+  try { const r = await fetch('/judging/hackathon-finalists.json', {cache:'no-store'}); if (!r.ok) throw 0; list = await r.json(); }
+  catch (e) { if (!auto) toast('Could not load the finalists list'); return; }
+  let added = 0;
+  list.forEach(f => {
+    if (S.teams.some(t => t.id === f.id || t.name.toLowerCase() === String(f.name).toLowerCase())) return;
+    S.teams.push({repo:'', demo:'', video:'', deck:'', status:'waiting', checks:{}, updated:0, ...f}); added++;
+  });
+  if (!added) { if (!auto) toast('All finalists are already loaded'); return; }
+  save(); renderAll(); toast(`Loaded ${added} finalist team${added === 1 ? '' : 's'}`);
 }
-$('#demoBtn1').onclick = loadDemo; $('#demoBtn2').onclick = loadDemo;
+$('#demoBtn1').onclick = () => loadFinalists(false); $('#demoBtn2').onclick = () => loadFinalists(false);
 $('#wipeBtn').onclick = () => {
-  if (!confirm('Delete ALL teams and ALL scores on this device? Export a scores file first if you need a backup.')) return;
-  const j = S.judge; S = blank(); S.judge = j; draft = null; save(); renderAll(); toast('All data cleared');
+  if (!confirm('Delete ALL scores and team changes on this device and start again with the finalists list? Export a scores file first if you need a backup.')) return;
+  const j = S.judge; S = blank(); S.judge = j; draft = null; save(); renderAll(); toast('All data cleared'); loadFinalists(true);
 };
 
 /* ================= LEADERBOARD ================= */
@@ -1166,6 +1165,7 @@ drawTimer();
 let startView = 'stage'; try { startView = sessionStorage.getItem(KEY+'-view') || 'stage'; } catch(e) {}
 show(startView); renderStats();
 if (!S.judge) openJudge(true);
+if (!S.teams.length) loadFinalists(true);
 })();
 </script>
 </body>
