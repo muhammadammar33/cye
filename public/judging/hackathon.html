@@ -1,0 +1,1169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>CYE Hackathon Jury Console</title>
+<meta name="description" content="Grand Finale pitch scoring console for the Capital Youth Expo 2026 Hackathon (Innovation Sprint), Competition 04-HK.">
+<link rel="icon" href="/brand/cye-emblem.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --blue:#1b4694; --blue-lt:#315fac; --blue-50:#eef3fb;
+  --orange:#ef432c; --orange-lt:#f4782a; --orange-50:#fff1ec;
+  --ink:#1a1a1a; --text:#2b3140; --muted:#5d6678; --faint:#8a93a6;
+  --mist:#f5f7fb; --line:#e4e9f2; --card:#ffffff; --bg:#f7f9fc; --cream:#fffaf2;
+  --ok:#0f8a5f; --ok-50:#e7f7ef; --warn:#b45309; --warn-50:#fff6e5; --bad:#d42b1e; --bad-50:#fdecea;
+  --grad:linear-gradient(90deg,var(--orange),var(--orange-lt));
+  --shadow:0 12px 32px -16px rgba(27,70,148,.25), 0 2px 6px -2px rgba(27,70,148,.06);
+  --r:20px;
+  --head:'Poppins',system-ui,sans-serif; --body:'Inter',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font-family:var(--body);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4{font-family:var(--head);color:var(--blue);margin:0;line-height:1.2}
+a{color:var(--blue)}
+button,input,select,textarea{font:inherit;color:inherit}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- top strip + header (mirrors capitalyouthexpo.com) ---------- */
+.strip{background:var(--grad);color:#fff;font:600 13px/1 var(--body);letter-spacing:.06em;text-transform:uppercase;text-align:center;padding:9px 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header.top{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top-in{max-width:1320px;margin:0 auto;padding:10px 24px;display:flex;align-items:center;gap:20px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;flex:none}
+.brand img{width:46px;height:46px}
+.brand .wm{display:flex;flex-direction:column;line-height:1}
+.brand .wm small{font:700 11px/1 var(--head);letter-spacing:.16em;color:var(--blue)}
+.brand .wm b{font:800 22px/1.05 var(--head);background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+nav.tabs{display:flex;gap:4px;margin:0 auto;background:var(--mist);padding:4px;border-radius:999px}
+nav.tabs button{border:0;background:none;padding:8px 16px;border-radius:999px;font-weight:600;color:var(--muted);cursor:pointer;display:flex;align-items:center;gap:7px;white-space:nowrap}
+nav.tabs button:hover{color:var(--blue)}
+nav.tabs button[aria-selected=true]{background:#fff;color:var(--blue);box-shadow:0 2px 8px -2px rgba(27,70,148,.25)}
+.judge-chip{flex:none;display:flex;align-items:center;gap:8px;border:0;background:var(--grad);color:#fff;font:600 14px var(--body);padding:10px 18px;border-radius:999px;cursor:pointer;box-shadow:0 8px 18px -8px rgba(239,67,44,.7)}
+.judge-chip .lbl{opacity:.85;font-weight:500}
+
+/* ---------- hero band ---------- */
+.hero{position:relative;overflow:hidden;background:linear-gradient(180deg,#fff, var(--bg));border-bottom:1px solid var(--line)}
+.hero-in{max-width:1320px;margin:0 auto;padding:26px 24px 22px;position:relative;z-index:1;display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 32px}
+.hero .eyebrow{font:700 12px var(--body);letter-spacing:.32em;color:var(--blue);text-transform:uppercase}
+.hero h1{font-size:clamp(26px,3.4vw,40px);font-weight:800;letter-spacing:-.01em;text-transform:uppercase;margin-top:6px}
+.hero h1 span{color:var(--orange)}
+.hero .meta{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--muted);font-weight:500;margin-top:8px}
+.hero .meta span{display:flex;align-items:center;gap:6px}
+.hero .meta svg{color:var(--orange)}
+.hero .stats{margin-left:auto;display:flex;gap:10px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px 16px;min-width:96px;text-align:center;box-shadow:var(--shadow)}
+.stat b{display:block;font:800 24px/1.1 var(--head);color:var(--blue)}
+.stat small{font:600 11px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.arcs{position:absolute;right:-90px;top:-170px;width:420px;height:420px;pointer-events:none;opacity:.9}
+
+main{max-width:1320px;margin:0 auto;padding:24px}
+.view[hidden]{display:none!important}
+
+/* ---------- generic UI ---------- */
+.card{background:var(--card);border:1px solid #edf0f6;border-radius:var(--r);box-shadow:var(--shadow);padding:22px}
+.card h3{font-size:17px;display:flex;align-items:center;gap:8px}
+.card h3 svg{color:var(--orange)}
+.sub{color:var(--muted);font-size:13.5px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1.5px solid var(--blue);background:#fff;color:var(--blue);font-weight:600;padding:9px 16px;border-radius:999px;cursor:pointer;text-decoration:none;font-size:14px;white-space:nowrap;transition:transform .08s, box-shadow .15s}
+.btn:hover{box-shadow:0 6px 14px -8px rgba(27,70,148,.5)}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 8px 18px -10px rgba(239,67,44,.8)}
+.btn.blue{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.ghost{border-color:var(--line);color:var(--muted)}
+.btn.danger{border-color:#f3c2bd;color:var(--bad)}
+.btn.sm{padding:6px 12px;font-size:13px}
+.btn[disabled],.btn.off{opacity:.4;pointer-events:none}
+.pill{display:inline-flex;align-items:center;gap:5px;font:700 11px/1 var(--body);letter-spacing:.06em;text-transform:uppercase;padding:6px 10px;border-radius:999px;white-space:nowrap}
+.box{background:var(--mist);border-radius:14px;padding:10px 12px}
+.box .k{display:flex;align-items:center;gap:6px;font:600 11px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.box .k svg{width:14px;height:14px;color:var(--orange)}
+.box .v{font-weight:600;color:var(--blue);margin-top:2px}
+label.f{display:block;font:600 12px var(--body);letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
+.inp{width:100%;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:9px 12px;outline:none;transition:border-color .15s, box-shadow .15s}
+.inp:focus{border-color:var(--blue-lt);box-shadow:0 0 0 3px rgba(49,95,172,.15)}
+textarea.inp{resize:vertical;min-height:70px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.empty{text-align:center;padding:40px 20px;color:var(--muted)}
+.empty img{width:72px;opacity:.9;margin-bottom:10px}
+.empty h3{justify-content:center;margin-bottom:6px}
+
+/* track colors */
+.t1{background:#e8efff;color:#1b4694}
+.t2{background:#fdeaea;color:#c0262d}
+.t3{background:#e3f6ee;color:#0b7a52}
+.t4{background:#eef6dc;color:#4d7c0f}
+.t5{background:#f1eafe;color:#6d28d9}
+.t6{background:#fff0e6;color:#c2410c}
+
+/* ---------- stage view ---------- */
+.stage{display:grid;grid-template-columns:300px minmax(0,1fr);gap:22px;align-items:start}
+.queue{position:sticky;top:96px;max-height:calc(100vh - 116px);display:flex;flex-direction:column;padding:16px}
+.queue .qh{display:flex;align-items:center;justify-content:space-between;padding:2px 4px 10px}
+.queue select{margin-bottom:10px}
+.qlist{overflow:auto;display:flex;flex-direction:column;gap:6px;margin:0 -4px;padding:0 4px}
+.qi{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;text-align:left;width:100%;border:1.5px solid transparent;background:var(--mist);border-radius:14px;padding:10px 12px;cursor:pointer}
+.qi:hover{border-color:#d4ddef}
+.qi[aria-current=true]{background:#fff;border-color:var(--orange);box-shadow:0 6px 16px -10px rgba(239,67,44,.7)}
+.qi .slot{font:700 12px var(--body);color:var(--blue);background:#fff;border-radius:8px;padding:4px 6px;min-width:46px;text-align:center}
+.qi[aria-current=true] .slot{background:var(--orange-50);color:var(--orange)}
+.qi .nm{font-weight:600;color:var(--ink);line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qi .tr{font-size:12px;color:var(--faint)}
+.dot{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;flex:none}
+.dot svg{width:13px;height:13px;stroke-width:3}
+.dot.done{background:var(--ok);color:#fff}
+.dot.todo{border:2px dashed #c9d2e3}
+.dot.x{background:var(--bad-50);color:var(--bad)}
+
+.stage-main{display:flex;flex-direction:column;gap:22px;min-width:0}
+.team-card{position:relative;overflow:hidden}
+.team-card .head{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.team-card h2{font-size:clamp(24px,2.6vw,32px);font-weight:700;margin:8px 0 2px}
+.team-card .inst{color:var(--muted);font-weight:500}
+.team-card .nav{margin-left:auto;display:flex;gap:8px}
+.members{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.members span{background:var(--blue-50);color:var(--blue);font-weight:600;font-size:13px;padding:5px 11px;border-radius:999px}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.statusbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px;padding-top:16px;border-top:1px dashed var(--line)}
+.seg{display:inline-flex;background:var(--mist);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;padding:6px 12px;border-radius:999px;font-weight:600;font-size:13px;color:var(--muted);cursor:pointer;display:flex;gap:6px;align-items:center}
+.seg button[aria-pressed=true]{background:#fff;color:var(--blue);box-shadow:0 2px 6px -2px rgba(27,70,148,.3)}
+.seg button.forfeit[aria-pressed=true]{color:var(--warn)}
+.seg button.dq[aria-pressed=true]{color:var(--bad)}
+.banner{border-radius:14px;padding:12px 16px;font-weight:600;display:flex;gap:10px;align-items:center;margin-top:14px}
+.banner.bad{background:var(--bad-50);color:var(--bad)}
+.banner.warn{background:var(--warn-50);color:var(--warn)}
+
+.two{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
+.side{}
+
+/* timer */
+.timer{display:flex;flex-direction:column;gap:14px}
+.phases{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.phase{border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:10px 12px;text-align:left;cursor:pointer}
+.phase b{display:block;font:700 14px var(--head);color:var(--blue)}
+.phase small{color:var(--faint);font-weight:600}
+.phase[aria-pressed=true]{border-color:var(--blue);background:var(--blue-50)}
+.clock{position:relative;border-radius:18px;background:linear-gradient(135deg,var(--blue),var(--blue-lt));color:#fff;padding:22px 20px 18px;text-align:center;overflow:hidden}
+.clock .ph{font:700 12px var(--body);letter-spacing:.24em;text-transform:uppercase;opacity:.85}
+.clock .t{font:800 clamp(56px,7vw,84px)/1 var(--head);font-variant-numeric:tabular-nums;letter-spacing:-.02em;margin:6px 0 12px}
+.clock .bar{height:8px;border-radius:99px;background:rgba(255,255,255,.22);overflow:hidden}
+.clock .bar i{display:block;height:100%;width:0;background:#fff;border-radius:99px;transition:width .25s linear}
+.clock.warn{background:linear-gradient(135deg,#b45309,var(--orange-lt))}
+.clock.over{background:linear-gradient(135deg,#a3170e,var(--orange))}
+.clock.over .t{animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.55}}
+.clock .ring{position:absolute;border-radius:50%;border:10px solid rgba(255,255,255,.08);width:220px;height:220px;right:-80px;top:-90px}
+.tctl{display:flex;gap:8px;flex-wrap:wrap}
+.tctl .btn{flex:1}
+.tctl .btn.ghost{flex:0 0 44px;padding:9px 0}
+.kbd{font:600 11px var(--body);color:var(--faint)}
+.kbd kbd{font:inherit;background:var(--mist);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px;color:var(--muted)}
+
+/* checklist */
+.checks{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-radius:12px;cursor:pointer;background:var(--mist)}
+.chk input{appearance:none;width:20px;height:20px;border:2px solid #c3cde0;border-radius:6px;background:#fff;flex:none;margin:1px 0 0;display:grid;place-items:center;cursor:pointer}
+.chk input:checked{background:var(--ok);border-color:var(--ok)}
+.chk input:checked::after{content:"";width:5px;height:10px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.chk span{font-size:14px;line-height:1.35}
+.chk small{display:block;color:var(--faint);font-size:12px}
+.prog{display:flex;align-items:center;gap:10px;margin-top:10px;font-weight:600;color:var(--muted);font-size:13px}
+.prog .bar{flex:1;height:6px;background:var(--mist);border-radius:9px;overflow:hidden}
+.prog .bar i{display:block;height:100%;background:var(--ok)}
+
+/* scoring */
+.score-head{display:flex;align-items:center;gap:18px;margin-bottom:6px}
+.score-head h3{font-size:19px}
+.total{margin-left:auto;display:flex;align-items:center;gap:14px}
+.gauge{width:92px;height:92px;position:relative}
+.gauge svg{width:100%;height:100%;transform:rotate(-90deg)}
+.gauge .n{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.gauge .n b{font:800 28px/1 var(--head);color:var(--blue)}
+.gauge .n small{display:block;font:600 11px var(--body);color:var(--faint)}
+.crit{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:12px 24px;align-items:center;padding:18px 0;border-top:1px solid var(--line)}
+.crit:first-of-type{border-top:0}
+.crit h4{font-size:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.crit h4 .w{font:700 11px var(--body);color:var(--orange);background:var(--orange-50);padding:3px 8px;border-radius:99px}
+.crit p{margin:4px 0 0;color:var(--muted);font-size:13.5px}
+.crit .probe{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}
+.crit .probe li{font-size:12px;color:var(--blue-lt);background:var(--blue-50);padding:3px 9px;border-radius:99px}
+.sc{display:flex;flex-direction:column;gap:6px}
+.sc .top{display:flex;align-items:center;gap:10px}
+.sc input[type=number]{width:76px;text-align:center;font:800 22px var(--head);color:var(--blue);padding:6px 4px}
+.sc .of{color:var(--faint);font-weight:600}
+.sc .band{margin-left:auto;font:700 11px var(--body);letter-spacing:.06em;text-transform:uppercase;padding:5px 9px;border-radius:99px;background:var(--mist);color:var(--faint)}
+.band.b1{background:var(--bad-50);color:var(--bad)} .band.b2{background:var(--warn-50);color:var(--warn)}
+.band.b3{background:var(--blue-50);color:var(--blue)} .band.b4{background:var(--ok-50);color:var(--ok)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:8px;border-radius:99px;background:linear-gradient(90deg,var(--orange) 0,var(--orange-lt) var(--p,0%),#e6ebf4 var(--p,0%));outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid var(--orange);box-shadow:0 2px 6px rgba(0,0,0,.2)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--orange)}
+input[type=range].unset::-webkit-slider-thumb{border-color:#c3cde0}
+.ticks{display:flex;justify-content:space-between;font-size:11px;color:var(--faint);font-weight:600;padding:0 2px}
+.remarks{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding-top:16px;border-top:1px solid var(--line)}
+.save-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:18px}
+.save-row .state{color:var(--muted);font-size:13px;display:flex;gap:6px;align-items:center}
+.save-row .state.dirty{color:var(--warn);font-weight:600}
+.save-row .state.saved{color:var(--ok);font-weight:600}
+.save-row .btn.primary{margin-left:auto;padding:12px 26px;font-size:15px}
+.others{margin-top:14px;font-size:13px;color:var(--muted)}
+
+/* ---------- teams view ---------- */
+.teams-grid{display:grid;grid-template-columns:380px minmax(0,1fr);gap:22px;align-items:start}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.fgrid .full{grid-column:1/-1}
+table{width:100%;border-collapse:collapse}
+th{font:600 11px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--faint);text-align:left;padding:10px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+td .nm{font-weight:600;color:var(--ink)}
+td .sm{font-size:12.5px;color:var(--faint)}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.tblwrap{overflow-x:auto;margin:0 -8px;padding:0 8px}
+.iconbtn{border:0;background:var(--mist);color:var(--muted);width:32px;height:32px;border-radius:10px;display:inline-grid;place-items:center;cursor:pointer}
+.iconbtn:hover{color:var(--blue);background:var(--blue-50)}
+.iconbtn.del:hover{color:var(--bad);background:var(--bad-50)}
+.iconbtn svg{width:16px;height:16px}
+details.imp{margin-top:18px;border-top:1px dashed var(--line);padding-top:14px}
+details.imp summary{cursor:pointer;font-weight:600;color:var(--blue)}
+code{background:var(--mist);padding:2px 6px;border-radius:6px;font-size:12.5px}
+
+/* ---------- leaderboard ---------- */
+.podium{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:22px}
+.pod{position:relative;overflow:hidden;padding:20px}
+.pod .place{font:800 13px var(--body);letter-spacing:.12em;text-transform:uppercase}
+.pod.p1 .place{color:var(--orange)} .pod.p2 .place{color:var(--blue-lt)} .pod.p3 .place{color:#a16207}
+.pod h3{font-size:21px;margin:6px 0 4px;color:var(--ink)}
+.pod .sc{font:800 36px/1 var(--head);color:var(--blue);margin-top:12px}
+.pod .sc small{font:600 13px var(--body);color:var(--faint)}
+.pod.p1{background:linear-gradient(160deg,#fff 55%,var(--orange-50))}
+.pod .medal{position:absolute;right:16px;top:16px;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font:800 20px var(--head);color:#fff}
+.p1 .medal{background:var(--grad)} .p2 .medal{background:linear-gradient(135deg,var(--blue),var(--blue-lt))} .p3 .medal{background:linear-gradient(135deg,#a16207,#d4a017)}
+.board-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.board-tools .seg{margin-right:auto}
+.rank{font:800 18px var(--head);color:var(--blue);width:36px}
+.mini{display:inline-flex;gap:3px;align-items:flex-end;height:22px}
+.mini i{width:7px;border-radius:3px;background:var(--blue-lt);display:block}
+.tot{font:800 18px var(--head);color:var(--ink)}
+.spread{font-size:12px;color:var(--faint)}
+.tag-ex{font:700 11px var(--body);color:var(--bad);background:var(--bad-50);padding:3px 8px;border-radius:99px;text-transform:uppercase;letter-spacing:.05em}
+.tag-tie{font:700 11px var(--body);color:var(--warn);background:var(--warn-50);padding:3px 8px;border-radius:99px;text-transform:uppercase;letter-spacing:.05em}
+.tracks-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin-top:22px}
+.trk h4{font-size:15px;margin:10px 0 8px}
+.trk ol{margin:0;padding-left:20px;font-size:14px}
+.trk li{padding:3px 0}
+.trk li b{color:var(--blue);float:right;font-variant-numeric:tabular-nums}
+.judges{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.judges span{background:var(--mist);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;color:var(--blue)}
+.judges span small{color:var(--faint);font-weight:500;margin-left:4px}
+.matrix td,.matrix th{text-align:center} .matrix td:first-child,.matrix th:first-child{text-align:left}
+
+/* ---------- rules ---------- */
+.rules{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:18px}
+.rules ul{margin:10px 0 0;padding-left:18px}
+.rules li{margin:6px 0;font-size:14px}
+.rules li b{color:var(--blue)}
+
+/* ---------- footer ---------- */
+footer{border-top:1px solid var(--line);background:#fff;margin-top:40px}
+.foot{max-width:1320px;margin:0 auto;padding:22px 24px;display:flex;flex-wrap:wrap;gap:16px 28px;align-items:center;justify-content:space-between;color:var(--muted);font-size:13px}
+.foot .by{display:flex;align-items:center;gap:10px}
+.foot .by img{height:30px;width:auto}
+.foot .k{font:700 11px var(--body);letter-spacing:.2em;text-transform:uppercase;color:var(--faint)}
+
+/* ---------- modal / overlay / toast ---------- */
+.scrim{position:fixed;inset:0;background:rgba(15,28,60,.45);backdrop-filter:blur(4px);z-index:60;display:grid;place-items:center;padding:16px}
+.scrim[hidden]{display:none}
+.modal{background:#fff;border-radius:24px;padding:28px;width:min(440px,100%);box-shadow:0 30px 60px -20px rgba(0,0,0,.4);text-align:center}
+.modal img{width:120px;margin-bottom:6px}
+.modal h2{font-size:22px;margin-bottom:4px}
+.modal .inp{margin-top:16px;text-align:center;font-size:16px}
+.modal .row{justify-content:center;margin-top:14px}
+.modal .known{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:12px}
+.present{position:fixed;inset:0;z-index:80;background:radial-gradient(1200px 600px at 80% -10%,var(--blue-lt),var(--blue) 60%);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;overflow:hidden}
+.present[hidden]{display:none}
+.present.warn{background:radial-gradient(1200px 600px at 80% -10%,var(--orange-lt),#b45309 65%)}
+.present.over{background:radial-gradient(1200px 600px at 80% -10%,var(--orange),#8f1209 65%)}
+.present .lg{display:flex;align-items:center;gap:14px;position:absolute;top:28px;left:32px}
+.present .lg img{width:56px;height:56px;background:#fff;border-radius:50%;padding:4px}
+.present .lg b{font:700 15px var(--head);letter-spacing:.14em;text-transform:uppercase;text-align:left;line-height:1.3}
+.present .ph{font:700 clamp(14px,2vw,22px) var(--body);letter-spacing:.3em;text-transform:uppercase;opacity:.85}
+.present .tn{font:700 clamp(28px,4.5vw,56px) var(--head);margin:10px 0 0}
+.present .tk{opacity:.8;font-weight:500;font-size:clamp(14px,1.6vw,20px)}
+.present .t{font:800 clamp(120px,24vw,340px)/1 var(--head);font-variant-numeric:tabular-nums;letter-spacing:-.03em;margin:2vh 0}
+.present.over .t{animation:blink 1s steps(2) infinite}
+.present .bar{width:min(900px,80vw);height:12px;border-radius:99px;background:rgba(255,255,255,.2);overflow:hidden}
+.present .bar i{display:block;height:100%;background:#fff}
+.present .hint{position:absolute;bottom:22px;opacity:.6;font-size:13px}
+.present .close{position:absolute;top:24px;right:24px;border:0;background:rgba(255,255,255,.15);color:#fff;width:44px;height:44px;border-radius:50%;cursor:pointer;display:grid;place-items:center}
+.present .arcs{opacity:.25}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);opacity:0;background:var(--blue);color:#fff;padding:12px 20px;border-radius:999px;font-weight:600;box-shadow:0 14px 30px -10px rgba(27,70,148,.6);z-index:90;transition:.25s;display:flex;gap:8px;align-items:center;pointer-events:none}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ---------- responsive ---------- */
+@media (max-width:1100px){
+  .two{grid-template-columns:1fr}
+  .side{position:static}
+  .teams-grid{grid-template-columns:1fr}
+}
+@media (max-width:900px){
+  .top-in{flex-wrap:wrap;padding:10px 16px;gap:10px}
+  nav.tabs{order:3;width:100%;overflow-x:auto;margin:0}
+  .judge-chip{margin-left:auto}
+  .hero-in,main{padding-left:16px;padding-right:16px}
+  .hero .stats{margin-left:0}
+  .stage{grid-template-columns:1fr}
+  .queue{position:static;max-height:none}
+  .qlist{max-height:260px}
+  .crit{grid-template-columns:1fr}
+  .remarks{grid-template-columns:1fr}
+  .podium{grid-template-columns:1fr}
+  .fgrid{grid-template-columns:1fr}
+  .card{padding:18px}
+  .arcs{display:none}
+}
+@media (max-width:520px){
+  nav.tabs button span{display:none}
+  .judge-chip .lbl{display:none}
+  .stat{min-width:0;flex:1;padding:8px}
+  .hero .stats{width:100%}
+}
+@media print{
+  .strip,header.top,.hero,footer,.board-tools,.noprint{display:none!important}
+  body{background:#fff}
+  .view{display:none!important}
+  #view-board{display:block!important}
+  .card{box-shadow:none;border:1px solid #ddd}
+  .print-head{display:flex!important}
+}
+.print-head{display:none;align-items:center;gap:14px;margin-bottom:16px}
+.print-head img{width:60px}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-git" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M18 10.5c0 4-6 3-10.5 6"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="2"/><path d="m15.5 10.5 6-3.5v10l-6-3.5"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.5"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3.5 3.5V8H8"/></symbol>
+  <symbol id="i-skip" viewBox="0 0 24 24"><path d="M5 5v14l10-7zM19 5v14"/></symbol>
+  <symbol id="i-max" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M4 20h16"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V5M7 9.5l5-5 5 5M4 20h16"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.4 4.3 1 6.1L12 17l-5.5 2.8 1-6.1-4.4-4.3 6.1-.8z"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21V5M8 7h7"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20zM12 10v4M12 17v.5"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+</svg>
+
+<div class="strip">Hackathon · Innovation Sprint · Grand Finale &amp; Live Pitch · 2 December 2026</div>
+
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="/" title="Capital Youth Expo">
+      <img src="/brand/cye-emblem.png" alt="Capital Youth Expo emblem">
+      <span class="wm"><small>CAPITAL YOUTH</small><b>Expo</b></span>
+    </a>
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button role="tab" data-view="stage" aria-selected="true"><svg class="i"><use href="#i-mic"/></svg><span>Pitch Stage</span></button>
+      <button role="tab" data-view="teams" aria-selected="false"><svg class="i"><use href="#i-users"/></svg><span>Teams</span></button>
+      <button role="tab" data-view="board" aria-selected="false"><svg class="i"><use href="#i-trophy"/></svg><span>Leaderboard</span></button>
+      <button role="tab" data-view="rules" aria-selected="false"><svg class="i"><use href="#i-book"/></svg><span>Rulebook</span></button>
+    </nav>
+    <button class="judge-chip" id="judgeChip" title="Switch judge"><svg class="i"><use href="#i-user"/></svg><span class="lbl">Judge:</span> <span id="judgeName">—</span></button>
+  </div>
+</header>
+
+<section class="hero">
+  <svg class="arcs" viewBox="0 0 400 400" aria-hidden="true">
+    <circle cx="200" cy="200" r="190" fill="none" stroke="#ef432c" stroke-width="10" opacity=".35"/>
+    <circle cx="200" cy="200" r="160" fill="none" stroke="#1b4694" stroke-width="14" opacity=".55"/>
+    <circle cx="200" cy="200" r="128" fill="none" stroke="#f4782a" stroke-width="12" opacity=".8"/>
+  </svg>
+  <div class="hero-in">
+    <div>
+      <div class="eyebrow">Engage | Encourage | Empower</div>
+      <h1>Hackathon Jury <span>Console</span></h1>
+      <div class="meta">
+        <span><svg class="i"><use href="#i-file"/></svg>Competition 04-HK</span>
+        <span><svg class="i"><use href="#i-cal"/></svg>2 December 2026</span>
+        <span><svg class="i"><use href="#i-pin"/></svg>Pak-China Friendship Center, Islamabad</span>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="stTeams">0</b><small>Finalists</small></div>
+      <div class="stat"><b id="stMine">0</b><small>Scored by you</small></div>
+      <div class="stat"><b id="stJudges">0</b><small>Judges</small></div>
+    </div>
+  </div>
+</section>
+
+<main>
+  <!-- ===================== PITCH STAGE ===================== -->
+  <section class="view" id="view-stage">
+    <div id="stageEmpty" class="card empty" hidden>
+      <img src="/brand/cye-emblem.png" alt="">
+      <h3>No finalist teams yet</h3>
+      <p>Add the Grand Finale teams on the <b>Teams</b> tab, import a roster, or load demo teams to try the console.</p>
+      <div class="row" style="justify-content:center;margin-top:14px">
+        <button class="btn primary" data-goto="teams"><svg class="i"><use href="#i-plus"/></svg>Add teams</button>
+        <button class="btn" id="demoBtn1">Load demo teams</button>
+      </div>
+    </div>
+
+    <div class="stage" id="stageWrap">
+      <aside class="card queue">
+        <div class="qh"><h3><svg class="i"><use href="#i-clock"/></svg>Pitch queue</h3><span class="sub" id="qCount"></span></div>
+        <select class="inp" id="qFilter" aria-label="Filter by track"></select>
+        <div class="qlist" id="qList"></div>
+      </aside>
+
+      <div class="stage-main">
+        <!-- team -->
+        <article class="card team-card" id="teamCard"></article>
+
+        <div class="two">
+          <!-- scoring -->
+          <section class="card" id="scoreCard">
+            <div class="score-head">
+              <div>
+                <h3><svg class="i"><use href="#i-star"/></svg>Jury scorecard</h3>
+                <div class="sub">Four criteria × 25 points = 100. Scoring as <b id="scoringAs"></b>.</div>
+              </div>
+              <div class="total">
+                <div class="gauge">
+                  <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="#eef1f7" stroke-width="10"/><circle id="gaugeArc" cx="50" cy="50" r="42" fill="none" stroke="url(#gg)" stroke-width="10" stroke-linecap="round" stroke-dasharray="263.9" stroke-dashoffset="263.9"/><defs><linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ef432c"/><stop offset="1" stop-color="#f4782a"/></linearGradient></defs></svg>
+                  <div class="n"><div><b id="totalNum">–</b><small>/ 100</small></div></div>
+                </div>
+              </div>
+            </div>
+            <div id="critList"></div>
+            <div class="remarks">
+              <div><label class="f" for="rmPublic">Feedback for the team</label><textarea class="inp" id="rmPublic" placeholder="Strengths, what to improve…"></textarea></div>
+              <div><label class="f" for="rmPrivate">Private jury notes</label><textarea class="inp" id="rmPrivate" placeholder="Only visible to the jury (e.g. originality concerns, Q&amp;A answers)"></textarea></div>
+            </div>
+            <div class="save-row">
+              <span class="state" id="saveState"></span>
+              <button class="btn ghost sm" id="clearScore">Clear</button>
+              <button class="btn primary" id="saveScore"><svg class="i"><use href="#i-check"/></svg>Submit score</button>
+            </div>
+            <div class="others" id="otherJudges"></div>
+          </section>
+
+          <div class="side" style="display:flex;flex-direction:column;gap:22px;min-width:0">
+            <!-- timer -->
+            <section class="card timer">
+              <h3><svg class="i"><use href="#i-clock"/></svg>Pitch timer</h3>
+              <div class="phases">
+                <button class="phase" data-phase="0" aria-pressed="true"><b>Live pitch</b><small>5:00 max · presentation + demo</small></button>
+                <button class="phase" data-phase="1" aria-pressed="false"><b>Jury Q&amp;A</b><small>2:00</small></button>
+              </div>
+              <div class="clock" id="clock"><div class="ring"></div><div class="ph" id="clockPh">Live pitch</div><div class="t" id="clockT">5:00</div><div class="bar"><i id="clockBar"></i></div></div>
+              <div class="tctl">
+                <button class="btn blue" id="tStart"><svg class="i"><use href="#i-play"/></svg><span>Start</span></button>
+                <button class="btn" id="tNext"><svg class="i"><use href="#i-skip"/></svg>Q&amp;A</button>
+                <button class="btn ghost" id="tReset" title="Reset"><svg class="i"><use href="#i-reset"/></svg></button>
+                <button class="btn ghost" id="tPresent" title="Project full-screen timer"><svg class="i"><use href="#i-max"/></svg></button>
+              </div>
+              <div class="kbd"><kbd>Space</kbd> start/pause · <kbd>Q</kbd> Q&amp;A · <kbd>R</kbd> reset · <kbd>F</kbd> full screen · <label style="cursor:pointer"><input type="checkbox" id="tSound" checked> chime</label></div>
+            </section>
+
+            <!-- checklist -->
+            <section class="card">
+              <h3><svg class="i"><use href="#i-shield"/></svg>Submission &amp; compliance check</h3>
+              <div class="sub">Shared for the team — any judge or the coordinator can tick these.</div>
+              <div class="checks" id="checks"></div>
+              <div class="prog"><div class="bar"><i id="chkBar"></i></div><span id="chkTxt"></span></div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TEAMS ===================== -->
+  <section class="view" id="view-teams" hidden>
+    <div class="teams-grid">
+      <section class="card">
+        <h3 id="formTitle"><svg class="i"><use href="#i-plus"/></svg>Add finalist team</h3>
+        <form id="teamForm" autocomplete="off">
+          <div class="fgrid">
+            <div class="full"><label class="f" for="fName">Team name *</label><input class="inp" id="fName" required maxlength="80"></div>
+            <div class="full"><label class="f" for="fProject">Project / prototype name</label><input class="inp" id="fProject" maxlength="100"></div>
+            <div class="full"><label class="f" for="fInst">University / college</label><input class="inp" id="fInst" maxlength="120"></div>
+            <div class="full"><label class="f" for="fTrack">Track *</label><select class="inp" id="fTrack" required></select></div>
+            <div><label class="f" for="fSlot">Pitch slot</label><input class="inp" id="fSlot" type="time"></div>
+            <div><label class="f" for="fCode">Team code</label><input class="inp" id="fCode" maxlength="20" placeholder="e.g. HK-07"></div>
+            <div class="full"><label class="f" for="fMembers">Members (1–5, one per line)</label><textarea class="inp" id="fMembers" rows="3"></textarea></div>
+            <div class="full"><label class="f" for="fRepo">GitHub / GitLab repository</label><input class="inp" id="fRepo" type="url" placeholder="https://github.com/…"></div>
+            <div class="full"><label class="f" for="fDemo">Live deployment</label><input class="inp" id="fDemo" type="url" placeholder="https://…"></div>
+            <div><label class="f" for="fVideo">2-min video</label><input class="inp" id="fVideo" type="url" placeholder="https://…"></div>
+            <div><label class="f" for="fDeck">Slide deck</label><input class="inp" id="fDeck" type="url" placeholder="https://…"></div>
+          </div>
+          <div class="row" style="margin-top:16px">
+            <button class="btn primary" type="submit" id="fSubmit"><svg class="i"><use href="#i-check"/></svg>Add team</button>
+            <button class="btn ghost" type="button" id="fCancel" hidden>Cancel edit</button>
+          </div>
+          <p class="sub" id="fErr" style="color:var(--bad);margin:10px 0 0"></p>
+        </form>
+        <details class="imp">
+          <summary>Import roster from CSV</summary>
+          <p class="sub">Header row with any of: <code>team</code>, <code>project</code>, <code>institution</code>, <code>track</code> (1–6 or name), <code>members</code> (separated by <code>;</code>), <code>slot</code> (HH:MM), <code>code</code>, <code>repo</code>, <code>demo</code>, <code>video</code>, <code>deck</code>. A Google-Form / Sheets export works.</p>
+          <textarea class="inp" id="csvIn" rows="5" placeholder="team,institution,track,members,slot,repo&#10;Byte Builders,NUST,2,Ali; Sara; Hamza,10:00,https://github.com/…"></textarea>
+          <div class="row" style="margin-top:10px">
+            <button class="btn sm blue" id="csvGo"><svg class="i"><use href="#i-up"/></svg>Import pasted CSV</button>
+            <label class="btn sm"><svg class="i"><use href="#i-file"/></svg>Choose .csv file<input type="file" id="csvFile" accept=".csv,text/csv" hidden></label>
+          </div>
+        </details>
+      </section>
+
+      <section class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <h3><svg class="i"><use href="#i-users"/></svg>Finalists <span class="sub" id="teamsCount" style="font-family:var(--body);font-weight:500"></span></h3>
+          <div class="row">
+            <button class="btn sm ghost" id="demoBtn2">Load demo teams</button>
+            <button class="btn sm danger" id="wipeBtn"><svg class="i"><use href="#i-trash"/></svg>Reset all data</button>
+          </div>
+        </div>
+        <div class="tblwrap"><table id="teamsTbl"></table></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ===================== LEADERBOARD ===================== -->
+  <section class="view" id="view-board" hidden>
+    <div class="print-head"><img src="/brand/cye-logo.png" alt=""><div><h2>Hackathon (Innovation Sprint) — Grand Finale Results</h2><div class="sub">Capital Youth Expo 2026 · Competition 04-HK · 2 December 2026</div></div></div>
+    <div class="board-tools">
+      <div class="seg" id="boardTrack"></div>
+      <button class="btn sm" id="expCsv"><svg class="i"><use href="#i-down"/></svg>Results CSV</button>
+      <button class="btn sm" id="expJson"><svg class="i"><use href="#i-down"/></svg>Export scores file</button>
+      <label class="btn sm blue"><svg class="i"><use href="#i-up"/></svg>Merge judge files<input type="file" id="impJson" accept=".json,application/json" multiple hidden></label>
+      <button class="btn sm ghost" id="printBtn"><svg class="i"><use href="#i-print"/></svg>Print</button>
+    </div>
+    <div id="podium" class="podium"></div>
+    <section class="card">
+      <h3><svg class="i"><use href="#i-trophy"/></svg>Standings <span class="sub" id="boardNote" style="font-family:var(--body);font-weight:500"></span></h3>
+      <div class="tblwrap" style="margin-top:8px"><table id="boardTbl"></table></div>
+    </section>
+    <div class="tracks-grid" id="trackTops"></div>
+    <section class="card" style="margin-top:22px">
+      <h3><svg class="i"><use href="#i-user"/></svg>Jury panel &amp; score sheet</h3>
+      <div class="sub">Each judge's total per team. Merge everyone's exported files on one laptop to build the final results.</div>
+      <div class="judges" id="judgeList"></div>
+      <div class="tblwrap" style="margin-top:12px"><table class="matrix" id="matrixTbl"></table></div>
+    </section>
+  </section>
+
+  <!-- ===================== RULES ===================== -->
+  <section class="view" id="view-rules" hidden>
+    <div class="rules">
+      <section class="card"><h3><svg class="i"><use href="#i-star"/></svg>Judging criteria (100 points)</h3>
+        <ul>
+          <li><b>Innovation &amp; Creativity — 25%.</b> Novelty of the approach and creativity in addressing the chosen track's problem statement.</li>
+          <li><b>Technical Execution &amp; Functionality — 25%.</b> Working status of the live prototype, system stability, and effective integration of code/AI/APIs.</li>
+          <li><b>Real-World Impact &amp; Viability — 25%.</b> Practical usefulness, scalability, and potential to solve real community, campus, or industry needs.</li>
+          <li><b>Presentation, UI/UX &amp; Pitch Clarity — 25%.</b> User interface quality, clarity of the live demonstration, and effectiveness of the 5-minute pitch.</li>
+        </ul></section>
+      <section class="card"><h3><svg class="i"><use href="#i-clock"/></svg>Grand Finale format</h3>
+        <ul>
+          <li><b>Live presentation:</b> maximum 5 minutes, followed by <b>2 minutes of Jury Q&amp;A</b>.</li>
+          <li><b>Reporting:</b> finalists report to their exhibition desk or stage at least <b>15 minutes</b> before their slot. Late arrival = automatic forfeit.</li>
+          <li><b>Feature freeze:</b> major development froze at the Nov 28, 11:59 PM deadline; only minor environment/configuration fixes are allowed before live judging.</li>
+          <li>Online Build Phase: Nov 16 – Nov 28, 2026.</li>
+        </ul></section>
+      <section class="card"><h3><svg class="i"><use href="#i-file"/></svg>Submission requirements</h3>
+        <ul>
+          <li>Public GitHub or GitLab repository with complete source code and a clear <code>README.md</code>.</li>
+          <li>All external APIs and libraries disclosed in the README.</li>
+          <li>Working live deployment link (if web/cloud-based) <b>and</b> a max 2-minute recorded video walkthrough.</li>
+          <li>Presentation slide deck (PDF or PPTX) for the Grand Finale pitch.</li>
+        </ul></section>
+      <section class="card"><h3><svg class="i"><use href="#i-users"/></svg>Tracks &amp; teams</h3>
+        <ul id="rulesTracks"></ul>
+        <p class="sub" style="margin-top:10px">1–5 members per team; all currently enrolled university or college students.</p></section>
+      <section class="card"><h3><svg class="i"><use href="#i-alert"/></svg>Disqualification</h3>
+        <ul>
+          <li><b>Originality:</b> core logic must be built during Nov 16–28. Another person's project, a cloned product, or undisclosed pre-built work = immediate disqualification. Plagiarism = disqualification.</li>
+          <li><b>Infrastructure:</b> attacking event Wi-Fi, judging platforms, or rival teams' devices/deployments.</li>
+          <li><b>Conduct:</b> abusive behaviour, arguing with coordinators or judges, or unsportsmanlike conduct.</li>
+        </ul></section>
+      <section class="card"><h3><svg class="i"><use href="#i-shield"/></svg>Final word</h3>
+        <ul>
+          <li>The decision of the technical screening panel and Grand Finale jury is indisputable and final.</li>
+          <li>Teams keep 100% IP over their code and prototypes; CYE may showcase demos and photos.</li>
+        </ul>
+        <a class="btn sm" style="margin-top:12px" href="/rulebooks/04-hackathon.pdf" target="_blank" rel="noopener"><svg class="i"><use href="#i-book"/></svg>Open official rulebook (PDF)</a> <a class="btn sm" style="margin-top:12px" href="/judging/hackathon-evaluation-form.pdf" target="_blank" rel="noopener"><svg class="i"><use href="#i-print"/></svg>Printable evaluation form (PDF)</a></section>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="foot">
+    <div class="by"><img src="/brand/cye-emblem.png" alt="" style="height:36px"><div><b style="color:var(--blue)">Capital Youth Expo 2026</b><br>Organized by SAFE in collaboration with Youth Insight (YI)</div></div>
+    <div class="by"><span class="k">Powered by</span><img src="/brand/youth-insight.png" alt="Youth Insight"></div>
+    <div class="by"><span>Developed by</span><a href="https://maczac.com" target="_blank" rel="noopener"><img src="/brand/maczac-logo.png" alt="MACZAC" style="height:24px"></a></div>
+  </div>
+</footer>
+
+<!-- judge modal -->
+<div class="scrim" id="judgeModal" hidden>
+  <form class="modal" id="judgeForm">
+    <img src="/brand/cye-logo.png" alt="Capital Youth Expo">
+    <h2>Welcome to the jury</h2>
+    <p class="sub">Enter your name. Your scores are saved under it on this device.</p>
+    <input class="inp" id="judgeIn" placeholder="e.g. Dr. Ayesha Khan" maxlength="60" required>
+    <div class="known" id="knownJudges"></div>
+    <div class="row"><button class="btn primary" type="submit">Start judging</button><button class="btn ghost" type="button" id="judgeCancel">Cancel</button></div>
+  </form>
+</div>
+
+<!-- full-screen presenter timer -->
+<div class="present" id="present" hidden>
+  <svg class="arcs" viewBox="0 0 400 400" aria-hidden="true" style="right:-120px;top:-140px;width:560px;height:560px"><circle cx="200" cy="200" r="190" fill="none" stroke="#fff" stroke-width="10"/><circle cx="200" cy="200" r="150" fill="none" stroke="#f4782a" stroke-width="16"/></svg>
+  <div class="lg"><img src="/brand/cye-emblem.png" alt=""><b>Capital Youth Expo<br>Hackathon Grand Finale</b></div>
+  <button class="close" id="presentClose" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
+  <div class="ph" id="pPh">Live pitch</div>
+  <div class="tn" id="pTeam"></div>
+  <div class="tk" id="pTrack"></div>
+  <div class="t" id="pT">5:00</div>
+  <div class="bar"><i id="pBar"></i></div>
+  <div class="hint">Space start/pause · Q Q&amp;A · R reset · Esc close</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+'use strict';
+/* ================= constants from Rulebook No. 04 (04-HK) ================= */
+const TRACKS = [
+  {id:1, short:'EdTech', name:'Education (EdTech)', desc:'Adaptive learning platforms, student productivity tools, and skill-development solutions.'},
+  {id:2, short:'Healthcare', name:'Healthcare', desc:'Accessible diagnostic screening tools, patient management, and health-tech platforms.'},
+  {id:3, short:'FinTech', name:'FinTech & Financial Inclusion', desc:'Micro-finance tools, smart budgeting, digital payments, and SME solutions.'},
+  {id:4, short:'Agri & Climate', name:'Smart Agriculture & Climate', desc:'Predictive crop analytics, resource monitoring, and environmental sustainability tools.'},
+  {id:5, short:'Urdu & Regional', name:'Urdu & Regional Tech', desc:'Local language NLP, voice assistants, and accessibility software for local communities.'},
+  {id:6, short:'Open Innovation', name:'Open Innovation', desc:'Disruptive software, AI agents, cybersecurity, smart-campus tools, or IoT breakthroughs.'},
+];
+const CRITERIA = [
+  {key:'innov', name:'Innovation & Creativity', short:'Innovation', desc:"Novelty of the approach and creativity in addressing the chosen track's problem statement.",
+   probes:['Is the idea new or a fresh take?','Fits the track problem?','Clever use of AI/tech?']},
+  {key:'tech', name:'Technical Execution & Functionality', short:'Technical', desc:'Working status of the live prototype, system stability, and effective integration of code/AI/APIs.',
+   probes:['Does the live demo work?','Stable, no crashes?','Integration depth']},
+  {key:'impact', name:'Real-World Impact & Viability', short:'Impact', desc:'Practical usefulness, scalability, and potential to solve real community, campus, or industry needs.',
+   probes:['Real users & need?','Can it scale?','Sustainable path?']},
+  {key:'pitch', name:'Presentation, UI/UX & Pitch Clarity', short:'Pitch & UX', desc:'User interface quality, clarity of the live demonstration, and effectiveness of the 5-minute pitch.',
+   probes:['Clean, usable UI?','Clear demo?','Within 5 minutes? Strong Q&A?']},
+];
+const MAX = 25;
+const CHECKS = [
+  {key:'repo', t:'Public GitHub/GitLab repo with complete source + clear README.md'},
+  {key:'apis', t:'External APIs & libraries disclosed in README'},
+  {key:'demo', t:'Working live deployment link', s:'If web/cloud-based'},
+  {key:'video', t:'Recorded video walkthrough (≤ 2 minutes)'},
+  {key:'deck', t:'Slide deck submitted (PDF or PPTX)'},
+  {key:'report', t:'Reported ≥ 15 min before pitch slot'},
+  {key:'freeze', t:'Feature freeze respected', s:'Only minor config fixes after Nov 28, 11:59 PM'},
+  {key:'orig', t:'Originality verified', s:'Core logic built Nov 16–28; nothing undisclosed or cloned'},
+];
+const PHASES = [{label:'Live pitch', secs:300},{label:'Jury Q&A', secs:120}];
+const KEY = 'cye-hk-jury-v1';
+
+/* ================= state ================= */
+const blank = () => ({judge:'', teams:[], scores:{}, current:null, filter:'all'});
+let S = blank();
+try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(blank(), JSON.parse(raw)); } catch(e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
+
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => 't' + Math.random().toString(36).slice(2,9) + Date.now().toString(36).slice(-3);
+const trackOf = id => TRACKS.find(t => t.id === +id) || TRACKS[5];
+const pill = id => { const t = trackOf(id); return `<span class="pill t${t.id}">T${t.id} · ${esc(t.short)}</span>`; };
+const icon = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
+const safeUrl = u => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch(e) { return ''; } };
+const fmt = n => (Math.round(n*100)/100).toFixed(n % 1 ? (Math.round(n*10)===n*10 ? 1 : 2) : 0);
+const sortedTeams = () => [...S.teams].sort((a,b) => (a.slot||'99').localeCompare(b.slot||'99') || a.name.localeCompare(b.name));
+const toast = (msg) => { const t = $('#toast'); t.innerHTML = icon('check') + esc(msg); t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200); };
+const isOut = t => t.status === 'dq' || t.status === 'forfeit';
+const judgeScore = (tid, j) => S.scores[tid]?.[j];
+const totalOf = sc => sc && sc.c && sc.c.every(v => v != null) ? sc.c.reduce((a,b) => a + +b, 0) : null;
+
+/* ================= tabs ================= */
+function show(view) {
+  $$('nav.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.view === view));
+  $$('.view').forEach(v => v.hidden = v.id !== 'view-' + view);
+  if (view === 'board') renderBoard();
+  if (view === 'teams') renderTeams();
+  if (view === 'stage') renderStage();
+  try { sessionStorage.setItem(KEY+'-view', view); } catch(e) {}
+  window.scrollTo({top:0});
+}
+$$('nav.tabs button').forEach(b => b.onclick = () => show(b.dataset.view));
+$$('[data-goto]').forEach(b => b.onclick = () => show(b.dataset.goto));
+
+/* ================= judge identity ================= */
+function allJudges() {
+  const set = new Set(); Object.values(S.scores).forEach(m => Object.keys(m).forEach(j => set.add(j)));
+  if (S.judge) set.add(S.judge); return [...set].sort();
+}
+function openJudge(force) {
+  $('#judgeIn').value = '';
+  $('#judgeCancel').hidden = force;
+  $('#knownJudges').innerHTML = allJudges().map(j => `<button type="button" class="btn sm ghost" data-j="${esc(j)}">${esc(j)}</button>`).join('');
+  $$('#knownJudges button').forEach(b => b.onclick = () => { $('#judgeIn').value = b.dataset.j; });
+  $('#judgeModal').hidden = false; setTimeout(() => $('#judgeIn').focus(), 30);
+}
+$('#judgeChip').onclick = () => openJudge(false);
+$('#judgeCancel').onclick = () => $('#judgeModal').hidden = true;
+$('#judgeForm').onsubmit = e => {
+  e.preventDefault(); const v = $('#judgeIn').value.trim().replace(/\s+/g,' '); if (!v) return;
+  S.judge = v; save(); $('#judgeModal').hidden = true; draft = null; renderAll(); toast('Scoring as ' + v);
+};
+
+/* ================= header stats ================= */
+function renderStats() {
+  $('#judgeName').textContent = S.judge || 'Sign in';
+  $('#stTeams').textContent = S.teams.length;
+  $('#stMine').textContent = S.teams.filter(t => totalOf(judgeScore(t.id, S.judge)) != null).length;
+  $('#stJudges').textContent = allJudges().filter(j => S.teams.some(t => judgeScore(t.id, j))).length;
+}
+
+/* ================= STAGE ================= */
+let draft = null; // {tid, c:[..], pub, priv, dirty}
+function curTeam() {
+  let t = S.teams.find(x => x.id === S.current);
+  if (!t) { t = sortedTeams()[0] || null; S.current = t?.id || null; }
+  return t;
+}
+function loadDraft(t) {
+  const sc = judgeScore(t.id, S.judge);
+  draft = {tid:t.id, c: sc ? [...sc.c] : [null,null,null,null], pub: sc?.pub || '', priv: sc?.priv || '', dirty:false};
+}
+function renderQueue() {
+  const sel = $('#qFilter');
+  sel.innerHTML = `<option value="all">All tracks (${S.teams.length})</option>` + TRACKS.map(t => {
+    const n = S.teams.filter(x => +x.track === t.id).length; return n ? `<option value="${t.id}">Track ${t.id}: ${esc(t.short)} (${n})</option>` : '';
+  }).join('');
+  sel.value = [...sel.options].some(o => o.value == S.filter) ? S.filter : 'all';
+  const list = sortedTeams().filter(t => sel.value === 'all' || +t.track === +sel.value);
+  const mine = S.teams.filter(t => totalOf(judgeScore(t.id, S.judge)) != null).length;
+  $('#qCount').textContent = `${mine}/${S.teams.length} scored`;
+  $('#qList').innerHTML = list.map(t => {
+    const done = totalOf(judgeScore(t.id, S.judge)) != null;
+    const d = isOut(t) ? `<span class="dot x" title="${t.status==='dq'?'Disqualified':'Forfeit'}">${icon('x')}</span>` : done ? `<span class="dot done" title="Scored">${icon('check')}</span>` : `<span class="dot todo" title="Not scored"></span>`;
+    return `<button class="qi" data-id="${t.id}" aria-current="${t.id===S.current}"><span class="slot">${esc(t.slot||'—')}</span><span style="min-width:0"><div class="nm">${esc(t.name)}</div><div class="tr">T${t.track} · ${esc(trackOf(t.track).short)}</div></span>${d}</button>`;
+  }).join('') || '<p class="sub" style="padding:8px">No teams in this track.</p>';
+  $$('#qList .qi').forEach(b => b.onclick = () => selectTeam(b.dataset.id));
+}
+sel_filter: $('#qFilter').onchange = e => { S.filter = e.target.value; save(); renderQueue(); };
+
+function selectTeam(id) {
+  if (draft?.dirty && draft.tid !== id && !confirm('You have unsaved scores for this team. Discard them?')) return;
+  S.current = id; save(); draft = null; resetTimer(); renderStage();
+}
+
+function renderTeamCard(t) {
+  const list = sortedTeams(), i = list.findIndex(x => x.id === t.id);
+  const link = (u, ic, label) => { const s = safeUrl(u); return s ? `<a class="btn sm" href="${esc(s)}" target="_blank" rel="noopener">${icon(ic)}${label}</a>` : `<span class="btn sm ghost off">${icon(ic)}${label}</span>`; };
+  const st = t.status || 'waiting';
+  $('#teamCard').innerHTML = `
+    <div class="head">
+      <div style="min-width:0;flex:1">
+        <div class="row">${pill(t.track)}${t.code ? `<span class="pill" style="background:var(--mist);color:var(--muted)">${esc(t.code)}</span>` : ''}${t.slot ? `<span class="pill" style="background:var(--orange-50);color:var(--orange)">${icon('clock')}${esc(t.slot)}</span>` : ''}</div>
+        <h2>${esc(t.name)}</h2>
+        <div class="inst">${t.project ? `<b style="color:var(--ink)">${esc(t.project)}</b> · ` : ''}${esc(t.inst || 'Institution not set')}</div>
+      </div>
+      <div class="nav">
+        <button class="iconbtn" id="prevT" title="Previous team" ${i<=0?'disabled':''}>${icon('left')}</button>
+        <button class="iconbtn" id="nextT" title="Next team" ${i>=list.length-1?'disabled':''}>${icon('right')}</button>
+      </div>
+    </div>
+    <div class="members">${(t.members||[]).map(m => `<span>${esc(m)}</span>`).join('') || '<span style="background:var(--mist);color:var(--faint)">No members listed</span>'}</div>
+    <div class="links">${link(t.repo,'git','Repository')}${link(t.demo,'globe','Live demo')}${link(t.video,'video','2-min video')}${link(t.deck,'file','Slide deck')}</div>
+    <div class="statusbar">
+      <span class="sub" style="font-weight:600">Status</span>
+      <div class="seg" id="statusSeg">
+        <button data-s="waiting" aria-pressed="${st==='waiting'}">Awaiting</button>
+        <button data-s="in" aria-pressed="${st==='in'}">${icon('check')}Checked in</button>
+        <button data-s="forfeit" class="forfeit" aria-pressed="${st==='forfeit'}">Late · forfeit</button>
+        <button data-s="dq" class="dq" aria-pressed="${st==='dq'}">Disqualified</button>
+      </div>
+    </div>
+    ${st==='dq' ? `<div class="banner bad">${icon('alert')}Disqualified${t.dqReason ? ': ' + esc(t.dqReason) : ''} — excluded from the leaderboard.</div>` : ''}
+    ${st==='forfeit' ? `<div class="banner warn">${icon('alert')}Late arrival — automatic forfeit per general rules. Excluded from the leaderboard.</div>` : ''}`;
+  $('#prevT').onclick = () => list[i-1] && selectTeam(list[i-1].id);
+  $('#nextT').onclick = () => list[i+1] && selectTeam(list[i+1].id);
+  $$('#statusSeg button').forEach(b => b.onclick = () => {
+    const s = b.dataset.s;
+    if (s === 'dq') { const r = prompt('Reason for disqualification (originality, infrastructure attack, conduct…):', t.dqReason || ''); if (r === null) return; t.dqReason = r.trim(); }
+    t.status = s; t.updated = Date.now(); save(); renderTeamCard(t); renderQueue();
+  });
+}
+
+function bandOf(v) { if (v == null) return ['','Not scored']; if (v < 10) return ['b1','Needs work']; if (v < 15) return ['b2','Fair']; if (v < 20) return ['b3','Good']; return ['b4','Excellent']; }
+function renderCriteria() {
+  $('#critList').innerHTML = CRITERIA.map((c,i) => `
+    <div class="crit">
+      <div><h4>${i+1}. ${esc(c.name)} <span class="w">25%</span></h4><p>${esc(c.desc)}</p><ul class="probe">${c.probes.map(p=>`<li>${esc(p)}</li>`).join('')}</ul></div>
+      <div class="sc">
+        <div class="top"><input class="inp" type="number" min="0" max="${MAX}" step="0.5" data-i="${i}" aria-label="${esc(c.name)} score" inputmode="decimal"><span class="of">/ ${MAX}</span><span class="band" data-b="${i}"></span></div>
+        <input type="range" min="0" max="${MAX}" step="0.5" data-i="${i}" aria-label="${esc(c.name)} slider">
+        <div class="ticks"><span>0</span><span>5</span><span>10</span><span>15</span><span>20</span><span>25</span></div>
+      </div>
+    </div>`).join('');
+  $$('#critList input').forEach(inp => inp.addEventListener('input', () => {
+    let v = inp.value === '' ? null : Math.max(0, Math.min(MAX, Math.round(+inp.value * 2) / 2));
+    draft.c[+inp.dataset.i] = v; draft.dirty = true; syncScore(inp);
+  }));
+  $$('#critList input[type=number]').forEach(inp => inp.addEventListener('blur', () => syncScore()));
+}
+function syncScore(skip) {
+  draft.c.forEach((v,i) => {
+    const n = $(`#critList input[type=number][data-i="${i}"]`), r = $(`#critList input[type=range][data-i="${i}"]`);
+    if (n !== skip) n.value = v ?? '';
+    if (r !== skip) r.value = v ?? 0;
+    r.classList.toggle('unset', v == null);
+    r.style.setProperty('--p', ((v ?? 0) / MAX * 100) + '%');
+    const [cls, lbl] = bandOf(v); const b = $(`[data-b="${i}"]`); b.className = 'band ' + cls; b.textContent = lbl;
+  });
+  const done = draft.c.every(v => v != null), sum = draft.c.reduce((a,v) => a + (v||0), 0);
+  $('#totalNum').textContent = draft.c.some(v => v != null) ? fmt(sum) : '–';
+  $('#gaugeArc').setAttribute('stroke-dashoffset', 263.9 * (1 - sum/100));
+  const sc = judgeScore(draft.tid, S.judge), st = $('#saveState');
+  if (draft.dirty) { st.className = 'state dirty'; st.innerHTML = icon('alert') + (done ? 'Unsaved changes' : `Unsaved · ${draft.c.filter(v=>v==null).length} criteria left`); }
+  else if (sc) { st.className = 'state saved'; st.innerHTML = icon('check') + 'Submitted ' + new Date(sc.ts).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}); }
+  else { st.className = 'state'; st.textContent = 'Not scored yet'; }
+  $('#saveScore').disabled = !done;
+  $('#saveScore').title = done ? '' : 'Score all four criteria to submit';
+}
+$('#rmPublic').oninput = e => { draft.pub = e.target.value; draft.dirty = true; syncScore(); };
+$('#rmPrivate').oninput = e => { draft.priv = e.target.value; draft.dirty = true; syncScore(); };
+$('#saveScore').onclick = () => {
+  if (!S.judge) return openJudge(true);
+  if (!draft.c.every(v => v != null)) return;
+  (S.scores[draft.tid] ||= {})[S.judge] = {c:[...draft.c], pub:draft.pub.trim(), priv:draft.priv.trim(), ts:Date.now()};
+  draft.dirty = false; save(); syncScore(); renderQueue(); renderStats(); renderOthers();
+  const t = S.teams.find(x => x.id === draft.tid);
+  toast(`${fmt(totalOf(S.scores[draft.tid][S.judge]))}/100 saved for ${t?.name}`);
+};
+$('#clearScore').onclick = () => {
+  if (!confirm('Clear your scores and notes for this team?')) return;
+  if (S.scores[draft.tid]) delete S.scores[draft.tid][S.judge];
+  save(); loadDraft(curTeam()); fillDraft(); renderQueue(); renderStats(); renderOthers();
+};
+function fillDraft() { $('#rmPublic').value = draft.pub; $('#rmPrivate').value = draft.priv; syncScore(); }
+function renderOthers() {
+  const m = S.scores[draft.tid] || {}, others = Object.keys(m).filter(j => j !== S.judge && totalOf(m[j]) != null);
+  $('#otherJudges').innerHTML = others.length ? `${icon('users')} Also scored by ${others.length} other judge${others.length>1?'s':''} on this device (totals hidden to keep scoring independent — see Leaderboard).` : '';
+}
+
+function renderChecks(t) {
+  t.checks ||= {};
+  $('#checks').innerHTML = CHECKS.map(c => `<label class="chk"><input type="checkbox" data-k="${c.key}" ${t.checks[c.key]?'checked':''}><span>${esc(c.t)}${c.s?`<small>${esc(c.s)}</small>`:''}</span></label>`).join('');
+  const upd = () => { const n = CHECKS.filter(c => t.checks[c.key]).length; $('#chkBar').style.width = (n/CHECKS.length*100)+'%'; $('#chkTxt').textContent = `${n}/${CHECKS.length} verified`; };
+  $$('#checks input').forEach(i => i.onchange = () => { t.checks[i.dataset.k] = i.checked; t.updated = Date.now(); save(); upd(); });
+  upd();
+}
+
+function renderStage() {
+  const has = S.teams.length > 0;
+  $('#stageEmpty').hidden = has; $('#stageWrap').hidden = !has;
+  if (!has) return;
+  const t = curTeam(); renderQueue(); renderTeamCard(t); renderChecks(t);
+  $('#scoringAs').textContent = S.judge || '—';
+  if (!draft || draft.tid !== t.id) loadDraft(t);
+  if (!$('#critList').children.length) renderCriteria();
+  fillDraft(); renderOthers(); updatePresentInfo();
+}
+
+/* ================= TIMER ================= */
+let T = {phase:0, left:PHASES[0].secs*1000, running:false, last:0, chimed:{}};
+let ac = null;
+function chime(freq, n) {
+  if (!$('#tSound').checked) return;
+  try { ac ||= new (window.AudioContext || window.webkitAudioContext)();
+    for (let k=0;k<n;k++) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = freq; o.type='sine';
+      const t0 = ac.currentTime + k*0.28; g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(0.3,t0+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t0+0.24);
+      o.connect(g).connect(ac.destination); o.start(t0); o.stop(t0+0.26); } } catch(e) {}
+}
+function fmtT(ms) { const neg = ms < 0, s = Math.ceil(Math.abs(ms)/1000 - (neg ? 1 : 0)); const v = neg ? Math.floor(Math.abs(ms)/1000) : Math.ceil(ms/1000); return (neg?'+':'') + Math.floor(v/60) + ':' + String(v%60).padStart(2,'0'); }
+function drawTimer() {
+  const tot = PHASES[T.phase].secs*1000, cls = T.left <= 0 ? 'over' : T.left <= 60000 ? 'warn' : '';
+  const txt = fmtT(T.left), pct = Math.min(100, (1 - Math.max(0,T.left)/tot) * 100);
+  $('#clockT').textContent = txt; $('#pT').textContent = txt;
+  $('#clockPh').textContent = $('#pPh').textContent = PHASES[T.phase].label + (T.left <= 0 ? ' · overtime' : '');
+  $('#clock').className = 'clock ' + cls; $('#present').className = 'present ' + cls;
+  $('#clockBar').style.width = $('#pBar').style.width = pct + '%';
+  $$('.phase').forEach(b => b.setAttribute('aria-pressed', +b.dataset.phase === T.phase));
+  $('#tStart').innerHTML = T.running ? icon('pause') + '<span>Pause</span>' : icon('play') + `<span>${T.left < tot ? 'Resume' : 'Start'}</span>`;
+  $('#tNext').disabled = T.phase === 1;
+}
+function tick() {
+  if (!T.running) return; const now = performance.now(); T.left -= now - T.last; T.last = now;
+  if (T.left <= 60000 && !T.chimed.min && T.phase === 0) { T.chimed.min = 1; chime(880,1); }
+  if (T.left <= 0 && !T.chimed.end) { T.chimed.end = 1; chime(660,3); }
+  drawTimer();
+}
+setInterval(tick, 200);
+function toggleTimer() { T.running = !T.running; T.last = performance.now(); if (T.running) { try { ac ||= new (window.AudioContext||window.webkitAudioContext)(); ac.resume(); } catch(e){} } drawTimer(); }
+function setPhase(p) { T = {phase:p, left:PHASES[p].secs*1000, running:false, last:0, chimed:{}}; drawTimer(); }
+function resetTimer() { setPhase(0); }
+$('#tStart').onclick = toggleTimer;
+$('#tReset').onclick = () => setPhase(T.phase);
+$('#tNext').onclick = () => { setPhase(1); toggleTimer(); };
+$$('.phase').forEach(b => b.onclick = () => setPhase(+b.dataset.phase));
+function updatePresentInfo() { const t = curTeam(); $('#pTeam').textContent = t ? t.name : ''; $('#pTrack').textContent = t ? `Track ${t.track} · ${trackOf(t.track).name}${t.project ? ' · ' + t.project : ''}` : ''; }
+function openPresent() { updatePresentInfo(); $('#present').hidden = false; try { $('#present').requestFullscreen?.(); } catch(e){} }
+function closePresent() { $('#present').hidden = true; try { document.fullscreenElement && document.exitFullscreen(); } catch(e){} }
+$('#tPresent').onclick = openPresent; $('#presentClose').onclick = closePresent;
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && !$('#present').hidden) $('#present').hidden = true; });
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea,select') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if ($('#view-stage').hidden && $('#present').hidden) return;
+  const k = e.key.toLowerCase();
+  if (k === ' ') { e.preventDefault(); toggleTimer(); }
+  else if (k === 'q') { setPhase(1); toggleTimer(); }
+  else if (k === 'r') setPhase(T.phase);
+  else if (k === 'f') ($('#present').hidden ? openPresent() : closePresent());
+  else if (k === 'escape') closePresent();
+});
+
+/* ================= TEAMS ================= */
+let editing = null;
+$('#fTrack').innerHTML = '<option value="">Choose a track…</option>' + TRACKS.map(t => `<option value="${t.id}">Track ${t.id}: ${esc(t.name)}</option>`).join('');
+function renderTeams() {
+  const list = sortedTeams();
+  $('#teamsCount').textContent = `(${list.length})`;
+  $('#teamsTbl').innerHTML = list.length ? `<thead><tr><th>Slot</th><th>Team</th><th>Track</th><th>Members</th><th>Links</th><th>Status</th><th></th></tr></thead><tbody>` + list.map(t => {
+    const lk = ['repo','demo','video','deck'].filter(k => safeUrl(t[k])).length;
+    const st = {waiting:'Awaiting', in:'Checked in', forfeit:'Forfeit', dq:'Disqualified'}[t.status||'waiting'];
+    return `<tr><td><b style="color:var(--blue)">${esc(t.slot||'—')}</b></td>
+      <td><div class="nm">${esc(t.name)}</div><div class="sm">${esc([t.code,t.project,t.inst].filter(Boolean).join(' · '))}</div></td>
+      <td>${pill(t.track)}</td><td>${(t.members||[]).length}</td><td>${lk}/4</td>
+      <td><span class="sm" style="${isOut(t)?'color:var(--bad);font-weight:600':''}">${st}</span></td>
+      <td style="white-space:nowrap;text-align:right"><button class="iconbtn" data-e="${t.id}" title="Edit">${icon('edit')}</button> <button class="iconbtn del" data-d="${t.id}" title="Delete">${icon('trash')}</button></td></tr>`;
+  }).join('') + '</tbody>' : `<tr><td class="empty"><img src="${$('.brand img').src}" alt=""><h3>No teams yet</h3>Add finalists with the form, import a CSV, or load demo teams.</td></tr>`;
+  $$('[data-e]').forEach(b => b.onclick = () => editTeam(b.dataset.e));
+  $$('[data-d]').forEach(b => b.onclick = () => {
+    const t = S.teams.find(x => x.id === b.dataset.d);
+    if (!confirm(`Delete ${t.name} and all of its scores?`)) return;
+    S.teams = S.teams.filter(x => x.id !== t.id); delete S.scores[t.id]; if (S.current === t.id) S.current = null; draft = null; save(); renderAll();
+  });
+}
+const F = ['Name','Project','Inst','Track','Slot','Code','Members','Repo','Demo','Video','Deck'];
+function editTeam(id) {
+  const t = S.teams.find(x => x.id === id); editing = id;
+  $('#fName').value = t.name; $('#fProject').value = t.project||''; $('#fInst').value = t.inst||''; $('#fTrack').value = t.track;
+  $('#fSlot').value = t.slot||''; $('#fCode').value = t.code||''; $('#fMembers').value = (t.members||[]).join('\n');
+  $('#fRepo').value = t.repo||''; $('#fDemo').value = t.demo||''; $('#fVideo').value = t.video||''; $('#fDeck').value = t.deck||'';
+  $('#formTitle').innerHTML = icon('edit') + 'Edit team'; $('#fSubmit').innerHTML = icon('check') + 'Save changes'; $('#fCancel').hidden = false;
+  $('#fName').focus(); window.scrollTo({top:0, behavior:'smooth'});
+}
+function resetForm() { $('#teamForm').reset(); editing = null; $('#fErr').textContent = ''; $('#formTitle').innerHTML = icon('plus') + 'Add finalist team'; $('#fSubmit').innerHTML = icon('check') + 'Add team'; $('#fCancel').hidden = true; }
+$('#fCancel').onclick = resetForm;
+$('#teamForm').onsubmit = e => {
+  e.preventDefault();
+  const members = $('#fMembers').value.split(/\n|;/).map(s => s.trim()).filter(Boolean);
+  if (members.length > 5) { $('#fErr').textContent = 'Rulebook allows a maximum of 5 members per team.'; return; }
+  const name = $('#fName').value.trim();
+  if (S.teams.some(t => t.name.toLowerCase() === name.toLowerCase() && t.id !== editing)) { $('#fErr').textContent = 'A team with this name already exists.'; return; }
+  const data = {name, project:$('#fProject').value.trim(), inst:$('#fInst').value.trim(), track:+$('#fTrack').value, slot:$('#fSlot').value, code:$('#fCode').value.trim(),
+    members, repo:$('#fRepo').value.trim(), demo:$('#fDemo').value.trim(), video:$('#fVideo').value.trim(), deck:$('#fDeck').value.trim(), updated:Date.now()};
+  if (editing) Object.assign(S.teams.find(t => t.id === editing), data);
+  else S.teams.push({id:uid(), status:'waiting', checks:{}, ...data});
+  save(); toast(editing ? 'Team updated' : 'Team added'); resetForm(); renderAll();
+};
+
+/* CSV */
+function parseCSV(txt) {
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < txt.length; i++) { const c = txt[i];
+    if (q) { if (c === '"') { if (txt[i+1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true; else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && txt[i+1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+    else f += c; }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows.filter(r => r.some(x => x.trim()));
+}
+function guessTrack(v) {
+  v = String(v||'').toLowerCase(); const n = parseInt(v.replace(/\D/g,''),10); if (n >= 1 && n <= 6) return n;
+  const map = [[1,/edu|edtech|learn/],[2,/health|medic/],[3,/fin|pay|money/],[4,/agri|climate|crop|environment/],[5,/urdu|regional|language|nlp/],[6,/open|innovation|other/]];
+  return (map.find(([,r]) => r.test(v)) || [6])[0];
+}
+function importCSV(txt) {
+  const rows = parseCSV(txt); if (rows.length < 2) return toast('No rows found');
+  const h = rows[0].map(x => x.trim().toLowerCase());
+  const col = (...names) => h.findIndex(x => names.some(n => x.includes(n)));
+  const ix = {name:col('team name','team'), project:col('project','prototype','idea'), inst:col('institution','university','college'), track:col('track'), members:col('member'),
+    slot:col('slot','time'), code:col('code','id'), repo:col('repo','github'), demo:col('demo','deploy','live'), video:col('video'), deck:col('deck','slide','ppt')};
+  if (ix.name < 0) return toast('CSV needs a "team" column');
+  let add = 0, upd = 0;
+  rows.slice(1).forEach(r => {
+    const g = k => ix[k] >= 0 ? (r[ix[k]]||'').trim() : '';
+    const name = g('name'); if (!name) return;
+    const slotRaw = g('slot'), m = slotRaw.match(/(\d{1,2})[:.](\d{2})\s*(am|pm)?/i);
+    let slot = ''; if (m) { let hh = +m[1]; if (m[3]) { if (/pm/i.test(m[3]) && hh < 12) hh += 12; if (/am/i.test(m[3]) && hh === 12) hh = 0; } slot = String(hh).padStart(2,'0') + ':' + m[2]; }
+    const data = {name, project:g('project'), inst:g('inst'), track:guessTrack(g('track')), slot, code:g('code'), members:g('members').split(/;|\n|\|/).map(s=>s.trim()).filter(Boolean).slice(0,5),
+      repo:g('repo'), demo:g('demo'), video:g('video'), deck:g('deck'), updated:Date.now()};
+    const ex = S.teams.find(t => t.name.toLowerCase() === name.toLowerCase());
+    if (ex) { Object.keys(data).forEach(k => { if (data[k] && (!Array.isArray(data[k]) || data[k].length)) ex[k] = data[k]; }); upd++; }
+    else { S.teams.push({id:uid(), status:'waiting', checks:{}, ...data}); add++; }
+  });
+  save(); renderAll(); toast(`Imported ${add} new, updated ${upd}`); $('#csvIn').value = '';
+}
+$('#csvGo').onclick = () => importCSV($('#csvIn').value);
+$('#csvFile').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(importCSV); e.target.value = ''; };
+
+function loadDemo() {
+  if (S.teams.length && !confirm('Add 8 demo teams to the existing list?')) return;
+  const demo = [
+    ['Demo · Sabaq AI','Adaptive Urdu–English tutor',1,'09:30',['Hira','Usman','Fatima']],
+    ['Demo · ScreenSehat','Phone-camera anaemia screening',2,'09:40',['Ahmed','Zainab','Bilal','Maryam']],
+    ['Demo · Kiryana Ledger','Voice-first SME bookkeeping',3,'09:50',['Ali','Noor']],
+    ['Demo · Fasal Watch','Satellite crop-stress alerts',4,'10:00',['Hamza','Ayesha','Saad','Iqra','Taha']],
+    ['Demo · Awaz Saathi','Punjabi voice assistant for elders',5,'10:10',['Mehak','Danish','Rafay']],
+    ['Demo · CampusShield','Phishing detector for students',6,'10:20',['Areeb','Komal']],
+    ['Demo · Kitaab Swap','Peer textbook exchange',1,'10:30',['Shayan','Laiba','Umer']],
+    ['Demo · Paani Meter','IoT water-usage monitor',4,'10:40',['Haris','Sana','Fahad','Anum']],
+  ];
+  demo.forEach(([name,project,track,slot,members],k) => { if (!S.teams.some(t => t.name === name)) S.teams.push({id:uid(), name, project, inst:'Demo University', track, slot, code:'HK-'+String(k+1).padStart(2,'0'), members, repo:'https://github.com/', demo:'', video:'', deck:'', status:'waiting', checks:{}, updated:Date.now()}); });
+  save(); renderAll(); toast('Demo teams loaded');
+}
+$('#demoBtn1').onclick = loadDemo; $('#demoBtn2').onclick = loadDemo;
+$('#wipeBtn').onclick = () => {
+  if (!confirm('Delete ALL teams and ALL scores on this device? Export a scores file first if you need a backup.')) return;
+  const j = S.judge; S = blank(); S.judge = j; draft = null; save(); renderAll(); toast('All data cleared');
+};
+
+/* ================= LEADERBOARD ================= */
+let boardTrack = 'all';
+function standings() {
+  const rows = S.teams.map(t => {
+    const sc = Object.entries(S.scores[t.id] || {}).filter(([,v]) => totalOf(v) != null);
+    const n = sc.length, totals = sc.map(([,v]) => totalOf(v));
+    const crit = CRITERIA.map((_,i) => n ? sc.reduce((a,[,v]) => a + +v.c[i], 0)/n : null);
+    const avg = n ? totals.reduce((a,b) => a+b, 0)/n : null;
+    return {t, n, avg, crit, min: n ? Math.min(...totals) : null, max: n ? Math.max(...totals) : null, out: isOut(t)};
+  });
+  const ranked = rows.filter(r => !r.out && r.avg != null).sort((a,b) => b.avg - a.avg);
+  let rank = 0, prev = null;
+  ranked.forEach((r,i) => { const a = Math.round(r.avg*100); if (a !== prev) rank = i+1; r.rank = rank; prev = a; });
+  ranked.forEach(r => r.tie = ranked.filter(x => x.rank === r.rank).length > 1);
+  return {ranked, pending: rows.filter(r => !r.out && r.avg == null), out: rows.filter(r => r.out)};
+}
+function renderBoard() {
+  const seg = $('#boardTrack');
+  seg.innerHTML = `<button data-t="all" aria-pressed="${boardTrack==='all'}">Overall</button>` + TRACKS.filter(t => S.teams.some(x => +x.track === t.id)).map(t => `<button data-t="${t.id}" aria-pressed="${boardTrack==t.id}">T${t.id}</button>`).join('');
+  $$('#boardTrack button').forEach(b => b.onclick = () => { boardTrack = b.dataset.t; renderBoard(); });
+  const {ranked: all, pending, out} = standings();
+  const inT = r => boardTrack === 'all' || +r.t.track === +boardTrack;
+  let ranked = all.filter(inT);
+  if (boardTrack !== 'all') { let rk = 0, pv = null; ranked = ranked.map((r,i) => { const a = Math.round(r.avg*100); if (a !== pv) rk = i+1; pv = a; return {...r, rank:rk, tie: false}; }); ranked.forEach(r => r.tie = ranked.filter(x => x.rank === r.rank).length > 1); }
+  const jcount = allJudges().filter(j => S.teams.some(t => judgeScore(t.id, j))).length;
+  $('#boardNote').textContent = `· average of ${jcount} judge${jcount===1?'':'s'}${boardTrack!=='all' ? ' · Track ' + boardTrack + ': ' + trackOf(boardTrack).name : ''}`;
+
+  $('#podium').innerHTML = ranked.slice(0,3).map((r,i) => `
+    <div class="card pod p${i+1}"><div class="medal">${r.rank}</div><div class="place">${['1st','2nd','3rd'][r.rank-1] || r.rank+'th'} place${r.tie?' · tied':''}</div>
+    <h3>${esc(r.t.name)}</h3>${pill(r.t.track)}<div class="sc">${fmt(r.avg)} <small>/ 100</small></div></div>`).join('');
+  $('#podium').hidden = !ranked.length;
+
+  const head = `<thead><tr><th>#</th><th>Team</th><th>Track</th>${CRITERIA.map(c => `<th class="num">${esc(c.short)}<br><span style="font-weight:500">/25</span></th>`).join('')}<th>Profile</th><th class="num">Judges</th><th class="num">Avg / 100</th></tr></thead>`;
+  const row = r => `<tr><td class="rank">${r.rank ?? '—'}</td><td><div class="nm">${esc(r.t.name)} ${r.tie ? '<span class="tag-tie">Tie</span>' : ''}${r.out ? ` <span class="tag-ex">${r.t.status==='dq'?'Disqualified':'Forfeit'}</span>` : ''}</div><div class="sm">${esc([r.t.project, r.t.inst].filter(Boolean).join(' · '))}</div></td>
+    <td>${pill(r.t.track)}</td>${r.crit.map(v => `<td class="num">${v==null?'–':fmt(v)}</td>`).join('')}
+    <td>${r.n ? `<span class="mini" title="${CRITERIA.map((c,i)=>c.short+': '+fmt(r.crit[i])).join(' · ')}">${r.crit.map(v => `<i style="height:${Math.max(2, v/25*22)}px"></i>`).join('')}</span>` : ''}</td>
+    <td class="num">${r.n}</td><td class="num"><span class="tot">${r.avg==null?'–':fmt(r.avg)}</span>${r.n>1?`<div class="spread">${fmt(r.min)}–${fmt(r.max)}</div>`:''}</td></tr>`;
+  const rest = [...pending.filter(inT), ...out.filter(inT)];
+  $('#boardTbl').innerHTML = (ranked.length || rest.length) ? head + '<tbody>' + ranked.map(row).join('') + rest.map(row).join('') + '</tbody>' : '<tr><td class="empty">No teams yet.</td></tr>';
+
+  $('#trackTops').innerHTML = boardTrack !== 'all' ? '' : TRACKS.map(tr => {
+    const L = all.filter(r => +r.t.track === tr.id); if (!S.teams.some(t => +t.track === tr.id)) return '';
+    return `<div class="card trk">${pill(tr.id)}<h4>${esc(tr.name)}</h4>${L.length ? `<ol>${L.slice(0,3).map(r => `<li>${esc(r.t.name)} <b>${fmt(r.avg)}</b></li>`).join('')}</ol>` : '<p class="sub">No scores yet.</p>'}</div>`;
+  }).join('');
+
+  const judges = allJudges().filter(j => S.teams.some(t => judgeScore(t.id, j)));
+  $('#judgeList').innerHTML = judges.map(j => `<span>${esc(j)}<small>${S.teams.filter(t => totalOf(judgeScore(t.id,j)) != null).length}/${S.teams.length}</small></span>`).join('') || '<span class="sub" style="background:none">No scores submitted yet.</span>';
+  $('#matrixTbl').innerHTML = judges.length ? `<thead><tr><th>Team</th>${judges.map(j => `<th>${esc(j)}</th>`).join('')}</tr></thead><tbody>` + sortedTeams().map(t => `<tr><td><div class="nm">${esc(t.name)}</div></td>${judges.map(j => { const v = totalOf(judgeScore(t.id,j)); return `<td>${v==null?'<span style="color:var(--faint)">–</span>':fmt(v)}</td>`; }).join('')}</tr>`).join('') + '</tbody>' : '';
+}
+function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+const stamp = () => new Date().toISOString().slice(0,16).replace(/[:T]/g,'-');
+$('#expCsv').onclick = () => {
+  const {ranked, pending, out} = standings();
+  const q = v => `"${String(v ?? '').replace(/"/g,'""')}"`;
+  const lines = [['Rank','Team','Code','Project','Institution','Track',...CRITERIA.map(c=>c.name+' (/25)'),'Average (/100)','Judges','Min','Max','Status','Team feedback'].map(q).join(',')];
+  [...ranked, ...pending, ...out].forEach(r => lines.push([r.rank ?? '', r.t.name, r.t.code, r.t.project, r.t.inst, `T${r.t.track} ${trackOf(r.t.track).name}`, ...r.crit.map(v => v==null?'':fmt(v)), r.avg==null?'':fmt(r.avg), r.n, r.min??'', r.max??'',
+    {waiting:'Awaiting',in:'Checked in',forfeit:'Forfeit',dq:'Disqualified'+(r.t.dqReason?': '+r.t.dqReason:'')}[r.t.status||'waiting'],
+    Object.entries(S.scores[r.t.id]||{}).filter(([,v])=>v.pub).map(([j,v]) => `${j}: ${v.pub}`).join(' | ')].map(q).join(',')));
+  download(`CYE-Hackathon-results-${stamp()}.csv`, '﻿' + lines.join('\r\n'), 'text/csv');
+};
+$('#expJson').onclick = () => {
+  const who = (S.judge || 'judge').replace(/[^\w-]+/g,'_');
+  download(`CYE-HK-scores-${who}-${stamp()}.json`, JSON.stringify({app:'cye-hk-jury', v:1, exported:Date.now(), by:S.judge, teams:S.teams, scores:S.scores}, null, 1), 'application/json');
+  toast('Scores file exported');
+};
+$('#impJson').onchange = async e => {
+  let nt = 0, ns = 0;
+  for (const f of e.target.files) {
+    try {
+      const d = JSON.parse(await f.text()); if (d.app !== 'cye-hk-jury') { alert(f.name + ' is not a CYE jury scores file.'); continue; }
+      const idMap = {};
+      (d.teams||[]).forEach(t => {
+        let ex = S.teams.find(x => x.id === t.id) || S.teams.find(x => x.name.toLowerCase() === String(t.name).toLowerCase());
+        if (!ex) { S.teams.push(ex = {...t}); nt++; }
+        else if ((t.updated||0) > (ex.updated||0)) { const keep = ex.id; Object.assign(ex, t, {id:keep}); }
+        else { ex.checks ||= {}; Object.entries(t.checks||{}).forEach(([k,v]) => { if (v) ex.checks[k] = true; }); }
+        idMap[t.id] = ex.id;
+      });
+      Object.entries(d.scores||{}).forEach(([tid, m]) => {
+        const id = idMap[tid] || tid; if (!S.teams.some(t => t.id === id)) return;
+        Object.entries(m).forEach(([j, sc]) => { const cur = S.scores[id]?.[j]; if (!cur || (sc.ts||0) > (cur.ts||0)) { (S.scores[id] ||= {})[j] = sc; ns++; } });
+      });
+    } catch(err) { alert('Could not read ' + f.name); }
+  }
+  e.target.value = ''; draft = null; save(); renderAll(); toast(`Merged: ${ns} scores, ${nt} new teams`);
+};
+$('#printBtn').onclick = () => window.print();
+
+/* ================= rules tracks ================= */
+$('#rulesTracks').innerHTML = TRACKS.map(t => `<li><b>Track ${t.id}: ${esc(t.name)}.</b> ${esc(t.desc)}</li>`).join('');
+
+/* ================= boot ================= */
+function renderAll() {
+  renderStats();
+  const v = $$('nav.tabs button').find(b => b.getAttribute('aria-selected') === 'true')?.dataset.view || 'stage';
+  if (v === 'stage') renderStage(); if (v === 'teams') renderTeams(); if (v === 'board') renderBoard();
+}
+window.addEventListener('beforeunload', e => { if (draft?.dirty) { e.preventDefault(); e.returnValue = ''; } });
+drawTimer();
+let startView = 'stage'; try { startView = sessionStorage.getItem(KEY+'-view') || 'stage'; } catch(e) {}
+show(startView); renderStats();
+if (!S.judge) openJudge(true);
+})();
+</script>
+</body>
+</html>
