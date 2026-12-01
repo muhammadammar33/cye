@@ -1,10 +1,12 @@
-import { and, count, desc, eq, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { revokePass, sendMissingPasses } from "@/app/admin/actions";
+import { BulkPassSend } from "@/components/admin/BulkPassSend";
 import { PassSendButton } from "@/components/admin/PassSendButton";
 import { ManualPassForm } from "@/components/admin/PassForms";
 import { formatDate, PageHeader } from "@/components/admin/StatusBadge";
 import { ConfirmForm, inputClass } from "@/components/admin/ui";
 import { FOCAL_PERSONS, PASS_ONLY_FOCAL_PERSONS } from "@/data/event";
+import { passFilterConditions, unsentPass } from "@/lib/admin/passQuery";
 import { getCompetitions, getTeam } from "@/lib/content";
 import { requireDb, schema as s } from "@/lib/db";
 import { isPassCategory, PASS_CATEGORIES, PASS_CATEGORY_KEYS, PASS_FOR_TYPE, type PassCategory } from "@/lib/passCategories";
@@ -21,23 +23,21 @@ export default async function PassesPage({ searchParams }: { searchParams: Promi
   const q = one(params.q).slice(0, 100);
   const page = Math.max(1, Number(params.page) || 1);
 
-  const conditions: SQL[] = [];
-  if (category) conditions.push(eq(s.passes.category, category));
+  const filters = passFilterConditions({ category, q });
+  const conditions: SQL[] = [...filters];
   if (state === "valid") conditions.push(isNull(s.passes.revokedAt));
   if (state === "cancelled") conditions.push(isNotNull(s.passes.revokedAt));
   if (state === "checked") conditions.push(isNotNull(s.passes.checkedInAt));
-  if (state === "unsent") conditions.push(and(isNull(s.passes.emailedAt), isNull(s.passes.revokedAt))!);
-  if (q) {
-    const like = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
-    conditions.push(or(ilike(s.passes.name, like), ilike(s.passes.email, like), ilike(s.passes.code, like), ilike(s.passes.detail, like))!);
-  }
+  if (state === "unsent") conditions.push(unsentPass);
   const where = conditions.length ? and(...conditions) : undefined;
 
   const db = requireDb();
   const passTypes = Object.keys(PASS_FOR_TYPE) as (keyof typeof PASS_FOR_TYPE)[];
-  const [rows, [{ total }], stats, [{ missing }], competitions, team, byCompetition] = await Promise.all([
+  const [rows, [{ total }], [{ unsent }], stats, [{ missing }], competitions, team, byCompetition] = await Promise.all([
     db.select().from(s.passes).where(where).orderBy(desc(s.passes.createdAt), desc(s.passes.id)).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE),
     db.select({ total: count() }).from(s.passes).where(where),
+    // Unsent passes for the bulk send: same pass type and search, whatever the status filter.
+    db.select({ unsent: count() }).from(s.passes).where(and(unsentPass, ...filters)),
     db
       .select({
         category: s.passes.category,
@@ -198,6 +198,10 @@ export default async function PassesPage({ searchParams }: { searchParams: Promi
           Filter
         </button>
       </form>
+
+      {state === "" || state === "valid" || state === "unsent" ? (
+        <BulkPassSend count={unsent} category={category} q={q} scope={category ? PASS_CATEGORIES[category].label : ""} />
+      ) : null}
 
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
         <table className="w-full min-w-[860px] text-sm">
