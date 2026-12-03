@@ -515,7 +515,7 @@ export const MEDICAL_CONFERENCE = {
 
 export const NASHEED_NIGHT = {
   /** Flip to false to remove the Nasheed Night promotion (top bar + home banner) from the whole site. */
-  promote: true,
+  promote: false,
   name: "Nasheed Night",
   /** Shown as a large headline and a subtitle underneath (edit these freely). */
   headline: "Nasheed Night",
