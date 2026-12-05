@@ -20,6 +20,7 @@ import {
   volunteerSourceCounts,
 } from "@/lib/certificates";
 import { cn } from "@/lib/cn";
+import { winnerCompetitions } from "@/lib/winners";
 
 /** Certificates: pick a list (a competition, the volunteers or a registration form), then preview, edit and email. */
 export default async function CertificatesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -53,7 +54,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
       const c = issued.get(p.key);
       return {
         ...p,
-        cert: c ? { name: c.name, line: c.line, token: c.token, emailedAt: c.emailedAt?.toISOString() ?? null, viewedAt: c.viewedAt?.toISOString() ?? null } : null,
+        cert: c ? { name: c.name, email: c.email, line: c.line, token: c.token, emailedAt: c.emailedAt?.toISOString() ?? null, viewedAt: c.viewedAt?.toISOString() ?? null } : null,
       };
     });
     total = all.length;
@@ -73,6 +74,19 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
       />
 
       <section className="mb-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div>
+          <p className="mb-2 text-xs font-bold uppercase tracking-widest text-slate-500">Winners (Certificates of Achievement)</p>
+          <div className="flex flex-wrap gap-2">
+            <a href={link({ source: "winners", kind: "", q: "", sent: "" })} className={chip(current === "winners")}>
+              All winners
+            </a>
+            {winnerCompetitions().map((c) => (
+              <a key={c.slug} href={link({ source: `winners:${c.slug}`, kind: "", q: "", sent: "" })} className={chip(current === `winners:${c.slug}`)}>
+                {c.name}
+              </a>
+            ))}
+          </div>
+        </div>
         <div>
           <p className="mb-2 text-xs font-bold uppercase tracking-widest text-slate-500">Competitions</p>
           <div className="flex flex-wrap gap-2">
