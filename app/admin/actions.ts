@@ -20,7 +20,7 @@ import { member as memberSchema, TYPE_LABELS } from "@/lib/submissions";
 import { parseFilters, whereFor } from "@/lib/admin/submissionQuery";
 import { GENDERS } from "@/data/event";
 import { logActivity } from "@/lib/admin/log";
-import { bulkEmail, judgeEmail, sendEmail, sendEmails } from "@/lib/email";
+import { bulkEmail, deliverEmail, deliverEmailBatch, judgeEmail, sendEmail, sendEmails } from "@/lib/email";
 import { sendConfirmation } from "@/lib/confirmation";
 import { focalsOf } from "@/lib/focals";
 import { fillJudgeTemplate, splitEmails } from "@/lib/judgeEmail";
@@ -1103,4 +1103,47 @@ export async function sendInvitations(_prev: ActionState, form: FormData): Promi
   revalidatePath("/admin/outbox");
   revalidatePath("/admin", "layout");
   return { ok: `Sent ${sent} invitation${sent === 1 ? "" : "s"}. Review them in Sent emails.` };
+}
+
+/* ---------------------------- pending backlog ---------------------------- */
+
+/**
+ * Delivers the backlog of emails that were queued before automatic sending was turned on and never approved
+ * (sponsor/stall/startup confirmations, passes, and the rest). Records the result on each and sets the pass /
+ * confirmation side-effects for the ones that go through, so they aren't sent twice.
+ */
+export async function sendPendingEmails() {
+  const me = await requireAdmin();
+  const db = requireDb();
+  const rows = await db.select().from(s.emailOutbox).where(eq(s.emailOutbox.status, "pending"));
+  if (!rows.length) return;
+  const sentIds: number[] = [];
+  const plain = rows.filter((r) => !r.cc?.length);
+  const withCc = rows.filter((r) => r.cc?.length);
+  for (let i = 0; i < plain.length; i += 100) {
+    const chunk = plain.slice(i, i + 100);
+    const r = await deliverEmailBatch(chunk.map((x) => ({ to: x.recipient, subject: x.subject, html: x.html, replyTo: x.replyTo ?? undefined })));
+    await db.update(s.emailOutbox).set({ status: r.ok ? "sent" : "failed", sentAt: new Date(), error: r.ok ? null : (r.error ?? "Delivery failed").slice(0, 2000) }).where(inArray(s.emailOutbox.id, chunk.map((x) => x.id)));
+    if (r.ok) sentIds.push(...chunk.map((x) => x.id));
+    if (i + 100 < plain.length) await new Promise((res) => setTimeout(res, 1000));
+  }
+  for (const x of withCc) {
+    const r = await deliverEmail({ to: x.recipient, cc: x.cc ?? undefined, subject: x.subject, html: x.html, replyTo: x.replyTo ?? undefined });
+    await db.update(s.emailOutbox).set({ status: r.ok ? "sent" : "failed", sentAt: new Date(), error: r.ok ? null : (r.error ?? "Delivery failed").slice(0, 2000) }).where(eq(s.emailOutbox.id, x.id));
+    if (r.ok) sentIds.push(x.id);
+  }
+  // Mark the passes and confirmations whose email went through, so nothing is re-sent.
+  const sentRows = rows.filter((r) => sentIds.includes(r.id));
+  const passIds = [...new Set(sentRows.flatMap((r) => r.passIds ?? []))];
+  if (passIds.length) await db.update(s.passes).set({ emailedAt: new Date() }).where(and(inArray(s.passes.id, passIds), isNull(s.passes.emailedAt)));
+  const subIds = [...new Set(sentRows.map((r) => r.confirmSubmissionId).filter((x): x is number => typeof x === "number"))];
+  if (subIds.length) {
+    await db
+      .update(s.submissions)
+      .set({ data: sql`${s.submissions.data} || jsonb_build_object('confirmationSentAt', ${new Date().toISOString()}::text)` })
+      .where(inArray(s.submissions.id, subIds));
+  }
+  await logActivity(me, "Sent pending backlog", `${rows.length} queued`, `${sentIds.length} sent, ${rows.length - sentIds.length} failed`);
+  revalidatePath("/admin/outbox");
+  revalidatePath("/admin", "layout");
 }

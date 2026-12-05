@@ -1,6 +1,8 @@
 import { count, desc, eq, sql, type SQL } from "drizzle-orm";
 import Link from "next/link";
+import { sendPendingEmails } from "@/app/admin/actions";
 import { formatDate, PageHeader } from "@/components/admin/StatusBadge";
+import { ConfirmForm } from "@/components/admin/ui";
 import { requireDb, schema as s } from "@/lib/db";
 
 const PAGE_SIZE = 50;
@@ -16,10 +18,11 @@ export default async function SentEmailsPage({ searchParams }: { searchParams: P
   const orderCol = sql`coalesce(${s.emailOutbox.sentAt}, ${s.emailOutbox.createdAt})`;
 
   const db = requireDb();
-  const [rows, [{ total }], [{ failed }]] = await Promise.all([
+  const [rows, [{ total }], [{ failed }], [{ pending }]] = await Promise.all([
     db.select().from(s.emailOutbox).where(where).orderBy(desc(orderCol), desc(s.emailOutbox.id)).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE),
     db.select({ total: count() }).from(s.emailOutbox).where(where),
     db.select({ failed: count() }).from(s.emailOutbox).where(eq(s.emailOutbox.status, "failed")),
+    db.select({ pending: count() }).from(s.emailOutbox).where(eq(s.emailOutbox.status, "pending")),
   ]);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const link = (over: Record<string, string>) => {
@@ -41,6 +44,19 @@ export default async function SentEmailsPage({ searchParams }: { searchParams: P
         title="Sent emails"
         description="Every email the website sends is recorded here so you can review and verify what went out. Emails send automatically — no approval needed. Any that fail show here as “Not sent” with the reason."
       />
+
+      {pending > 0 ? (
+        <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-amber-900">
+            <strong>{pending}</strong> email{pending === 1 ? "" : "s"} were queued before automatic sending was turned on and <strong>never sent</strong> (sponsor, stall, startup and other confirmations). Send them now?
+          </p>
+          <ConfirmForm action={sendPendingEmails} message={`Send the ${pending} email${pending === 1 ? "" : "s"} that were never delivered? Some may be old confirmations.`}>
+            <button type="submit" className="shrink-0 rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700">
+              Send the {pending} pending email{pending === 1 ? "" : "s"}
+            </button>
+          </ConfirmForm>
+        </div>
+      ) : null}
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {tab("", "All")}
