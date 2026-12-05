@@ -1,7 +1,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { and, asc, eq, inArray, isNull, like, notInArray, sql } from "drizzle-orm";
-import { MEMBERSHIP_ORGS, VOLUNTEER_TEAMS, volunteerTeam } from "@/data/event";
+import { FOCAL_PERSONS, MEMBERSHIP_ORGS, VOLUNTEER_TEAMS, volunteerTeam } from "@/data/event";
 import { TYPE_NAMES } from "@/lib/admin/labels";
 import { CERTIFICATE_KINDS, type CertificateKind } from "@/lib/certificateKinds";
 import { getSettings } from "@/lib/content";
@@ -62,6 +62,12 @@ export function sourceLabel(src: CertSource) {
 /** Volunteers, the core team and focal persons get Appreciation; everyone else Participation (Achievement for winners). */
 export const defaultKind = (src: CertSource): CertificateKind =>
   src.kind === "winners" ? "achievement" : src.kind === "volunteer" || src.kind === "pass" ? "appreciation" : "participation";
+
+/** Focal persons from the website who get a certificate even without a Focal Person pass. */
+const CERT_FOCAL_PERSONS = [
+  { key: "project-exhibition", what: "Project Exhibition", name: FOCAL_PERSONS.projectExhibition.name },
+  { key: "lawyers-conference", what: "Lawyers Conference", name: FOCAL_PERSONS.lawyersConference.name },
+];
 
 /** Source keys of people an admin added by hand to a list, e.g. "manual:team:3f2a9c1d". */
 export const manualPrefix = (group: PassGroup) => `manual:${group}:`;
@@ -157,6 +163,15 @@ export async function candidatesFor(src: CertSource): Promise<Candidate[]> {
       if (out.has(c.sourceKey)) continue;
       out.set(c.sourceKey, { key: c.sourceKey, name: c.name, email: c.email, line: c.line ?? "", detail: "Added by hand", status: "added" });
     }
+    if (src.category === "focal") {
+      // Focal persons named on the website, listed even without a pass (their email is added with Edit).
+      const names = new Set([...out.values()].map((c) => c.name.trim().toLowerCase()));
+      for (const f of CERT_FOCAL_PERSONS) {
+        if (names.has(f.name.toLowerCase())) continue;
+        const key = `focal:site:${f.key}`;
+        out.set(key, { key, name: f.name, email: "", line: `Focal Person · ${f.what}`, detail: `Focal person, ${f.what}`, status: "No pass (add the email with Edit)" });
+      }
+    }
     return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
   }
   if (src.kind === "competition") {
@@ -236,21 +251,9 @@ export async function formSourceCounts() {
 }
 
 export async function passSourceCounts() {
-  const db = requireDb();
-  const [passes, manual] = await Promise.all([
-    db
-      .select({ category: s.passes.category, n: sql<number>`count(distinct (lower(${s.passes.email}), lower(${s.passes.name})))::int` })
-      .from(s.passes)
-      .where(and(inArray(s.passes.category, Object.keys(PASS_GROUPS)), isNull(s.passes.revokedAt)))
-      .groupBy(s.passes.category),
-    db
-      .select({ group: sql<string>`split_part(${s.certificates.sourceKey}, ':', 2)`, n: sql<number>`count(distinct ${s.certificates.sourceKey})::int` })
-      .from(s.certificates)
-      .where(like(s.certificates.sourceKey, "manual:%"))
-      .groupBy(sql`split_part(${s.certificates.sourceKey}, ':', 2)`),
-  ]);
-  const count = (g: string) => (passes.find((r) => r.category === g)?.n ?? 0) + (manual.find((r) => r.group === g)?.n ?? 0);
-  return Object.fromEntries(Object.keys(PASS_GROUPS).map((g) => [g, count(g)])) as Record<PassGroup, number>;
+  const groups = Object.keys(PASS_GROUPS) as PassGroup[];
+  const counts = await Promise.all(groups.map(async (g) => (await candidatesFor({ kind: "pass", category: g })).length));
+  return Object.fromEntries(groups.map((g, i) => [g, counts[i]])) as Record<PassGroup, number>;
 }
 
 export async function volunteerSourceCounts() {
