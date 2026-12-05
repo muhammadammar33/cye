@@ -8,7 +8,7 @@ import { SectionHeading } from "@/components/ui/SectionHeading";
 function LogoCard({ s, box }: { s: Sponsor; box: string }) {
   return (
     <div className={`flex ${box} items-center justify-center rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:shadow-card`} title={s.name}>
-      <Image src={s.logo} alt={s.name} width={240} height={120} sizes="200px" className="max-h-full w-auto object-contain" />
+      <Image src={s.logo} alt={s.name} width={240} height={120} sizes="220px" className="max-h-full w-auto object-contain" />
     </div>
   );
 }
@@ -30,15 +30,9 @@ export function SponsorsWall() {
           {SPONSOR_TIERS.map((group, gi) => (
             <FadeIn key={group.tier} delay={gi * 0.05}>
               <h3 className="text-center font-heading text-sm font-bold uppercase tracking-[0.2em] text-cye-orange">{group.tier}</h3>
-              <div
-                className={`mx-auto mt-5 grid gap-4 ${
-                  group.tier.startsWith("Gold")
-                    ? "max-w-5xl grid-cols-2 sm:grid-cols-3"
-                    : "max-w-3xl grid-cols-2 sm:grid-cols-4"
-                }`}
-              >
+              <div className="mx-auto mt-5 flex max-w-4xl flex-wrap justify-center gap-4">
                 {group.sponsors.map((s) => (
-                  <LogoCard key={s.name} s={s} box={group.tier.startsWith("Gold") ? "h-28" : "h-24"} />
+                  <LogoCard key={s.name} s={s} box={group.tier.startsWith("Gold") ? "h-28 w-[46%] sm:w-60" : "h-24 w-[46%] sm:w-52"} />
                 ))}
               </div>
             </FadeIn>
@@ -46,9 +40,9 @@ export function SponsorsWall() {
 
           <FadeIn delay={0.15}>
             <h3 className="text-center font-heading text-sm font-bold uppercase tracking-[0.2em] text-cye-blue">Proud Partners</h3>
-            <div className="mx-auto mt-5 grid max-w-6xl grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            <div className="mx-auto mt-5 flex max-w-6xl flex-wrap justify-center gap-3">
               {PROUD_PARTNERS.map((s) => (
-                <LogoCard key={s.name} s={s} box="h-20" />
+                <LogoCard key={s.name} s={s} box="h-20 w-[46%] sm:w-44 lg:w-48" />
               ))}
             </div>
           </FadeIn>
