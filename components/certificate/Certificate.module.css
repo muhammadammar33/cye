@@ -34,7 +34,7 @@
   align-items: center;
 }
 .logo img {
-  width: 10.5cqw;
+  width: 12.4cqw;
   height: auto;
 }
 .tagline {
@@ -46,15 +46,15 @@
 }
 .title {
   display: block;
-  width: 64cqw;
+  width: 61cqw;
   height: auto;
-  margin: 2.4cqw 0 0;
+  margin: 4cqw 0 0;
   font-family: inherit;
   overflow: visible;
 }
 .subtitle {
-  margin: 0.6cqw 0 0;
-  font-size: 3.4cqw;
+  margin: 0.9cqw 0 0;
+  font-size: 3.75cqw;
   line-height: 1;
   font-weight: 400;
   letter-spacing: 0.42cqw;
@@ -90,8 +90,8 @@
 }
 .body {
   margin: 1.4cqw 0 0;
-  max-width: 56cqw;
-  font-size: 1.75cqw;
+  max-width: 60cqw;
+  font-size: 1.85cqw;
   line-height: 1.35;
   font-weight: 400;
 }
@@ -100,7 +100,7 @@
 }
 .thanks {
   margin: 0.6cqw 0 0;
-  font-size: 1.75cqw;
+  font-size: 1.85cqw;
   font-weight: 600;
   color: #ef432c;
 }
@@ -110,7 +110,7 @@
   justify-content: space-between;
   width: 100%;
   margin: auto 0 4.4cqw;
-  padding: 0 2cqw;
+  padding: 0 1cqw 0 2cqw;
 }
 .sign {
   display: flex;
@@ -154,18 +154,18 @@
 }
 .date b,
 .venue b {
-  font-size: 2.2cqw;
+  font-size: 2.55cqw;
   font-weight: 800;
 }
 .date sup {
   font-size: 1.2cqw;
 }
 .date span {
-  font-size: 2cqw;
+  font-size: 2.3cqw;
   font-weight: 400;
 }
 .venue span {
-  font-size: 1.6cqw;
+  font-size: 1.85cqw;
   font-weight: 700;
 }
 .nowrap {

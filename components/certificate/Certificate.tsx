@@ -25,28 +25,22 @@ export function Certificate({ name, line, kind }: { name: string; line?: string 
     <div className={`${styles.wrap} ${poppins.className}`}>
       <div className={styles.sheet}>
         <svg className={styles.bg} viewBox="0 0 297 210" preserveAspectRatio="none" aria-hidden>
-          <defs>
-            <linearGradient id="cert-side" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#ef432c" />
-              <stop offset="0.5" stopColor="#f4782a" />
-              <stop offset="0.6" stopColor="#1b4694" />
-              <stop offset="1" stopColor="#315fac" />
-            </linearGradient>
-          </defs>
-          {/* Coloured edges that show behind the rounded white card at the top corners. */}
-          <rect x="0" y="0" width="16" height="100" rx="6" fill="url(#cert-side)" />
-          <rect x="281" y="0" width="16" height="100" rx="6" fill="url(#cert-side)" />
-          <rect x="0" y="0" width="16" height="12" fill="#ef432c" />
-          <rect x="281" y="0" width="16" height="12" fill="#ef432c" />
-          <rect x="9" y="-20" width="279" height="250" rx="16" fill="#ffffff" />
-          {/* Faint concentric frames in the middle. */}
-          <g fill="none" stroke="#1b4694" strokeOpacity="0.045" strokeWidth="0.35">
-            {Array.from({ length: 26 }, (_, i) => {
-              const w = 40 + i * 9;
-              const h = 20 + i * 6.4;
-              return <rect key={i} x={148.5 - w / 2} y={112 - h / 2} width={w} height={h} rx={6 + i * 1.2} />;
+          {/* Faint concentric frames behind the text, as in the printed design. */}
+          <g fill="none" stroke="#1a1a1a" strokeOpacity="0.05" strokeWidth="0.3">
+            {Array.from({ length: 30 }, (_, i) => {
+              const w = 30 + i * 8.6;
+              const h = 14 + i * 6.6;
+              return <rect key={i} x={148.5 - w / 2} y={118 - h / 2} width={w} height={h} rx={5 + i * 1.1} />;
             })}
           </g>
+          {/*
+            Side bands from the printed design: an orange band hanging from each top corner with a rounded end, a
+            blue band peeking out below it, and the white page's rounded top corner cut into the orange.
+          */}
+          <path d="M0 0 H10.8 V68 A10.8 30 0 0 1 0 98 Z" fill="#1c45a6" />
+          <path d="M0 0 H18 A8 8 0 0 0 10 8 V62 A10 22 0 0 1 0 84 Z" fill="#f2461f" />
+          <path d="M297 0 H286.2 V68 A10.8 30 0 0 0 297 98 Z" fill="#1a6ad6" />
+          <path d="M297 0 H279 A8 8 0 0 1 287 8 V62 A10 22 0 0 0 297 84 Z" fill="#f97a32" />
         </svg>
 
         <div className={styles.content}>
