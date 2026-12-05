@@ -1,0 +1,65 @@
+"use server";
+
+import { eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import type { ActionState } from "@/app/admin/actions";
+import { logActivity } from "@/lib/admin/log";
+import { requireAdmin } from "@/lib/auth";
+import { CERTIFICATE_KINDS, isCertificateKind } from "@/lib/certificateKinds";
+import { candidatesFor, emailCertificates, issueCertificates, issuedFor, parseSource, sourceLabel } from "@/lib/certificates";
+import { requireDb, schema as s } from "@/lib/db";
+import { passOrigin } from "@/lib/passes";
+
+/** Most certificates emailed per click (stays well inside the request time limit); click again for the rest. */
+const BULK_LIMIT = 300;
+const PAGE = "/admin/certificates";
+
+/** Emails certificates to the selected people, or to everyone in the list who has not been sent one yet. */
+export async function sendCertificates(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const me = await requireAdmin();
+  const src = parseSource(String(form.get("source") ?? ""));
+  const kind = String(form.get("kind") ?? "");
+  if (!src || !isCertificateKind(kind)) return { error: "Choose a list and a certificate type first." };
+  const lineRaw = String(form.get("line") ?? "").trim().slice(0, 160);
+  const line = lineRaw || null;
+  const mode = form.get("mode") === "unsent" ? "unsent" : "selected";
+  const people = await candidatesFor(src);
+  let targets = people;
+  if (mode === "selected") {
+    const keys = new Set(form.getAll("key").map(String));
+    targets = people.filter((p) => keys.has(p.key));
+    if (!targets.length) return { error: "Select at least one person." };
+  } else {
+    const issued = await issuedFor(people.map((p) => p.key), kind);
+    targets = people.filter((p) => !issued.get(p.key)?.emailedAt);
+    if (!targets.length) return { ok: "Everyone in this list has already been sent this certificate." };
+  }
+  const batch = targets.slice(0, BULK_LIMIT);
+  const certs = await issueCertificates(batch, kind, line);
+  const sent = await emailCertificates(certs, await passOrigin());
+  const label = `${CERTIFICATE_KINDS[kind].label} · ${sourceLabel(src)}`;
+  await logActivity(me, "Sent certificates", label, `${sent} of ${batch.length} emailed${line ? `; line: ${line}` : ""}`);
+  revalidatePath(PAGE);
+  if (sent < batch.length) return { error: `Emailed ${sent} of ${batch.length}. Some emails failed; see Sent emails, then try again.` };
+  const left = targets.length - batch.length;
+  return { ok: `Emailed ${sent} certificate${sent === 1 ? "" : "s"}.${left ? ` ${left} more still to send — click again.` : ""}` };
+}
+
+/** Saves a corrected name or line for one person's certificate (creating it if needed) without emailing it. */
+export async function saveCertificate(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const me = await requireAdmin();
+  const src = parseSource(String(form.get("source") ?? ""));
+  const kind = String(form.get("kind") ?? "");
+  const key = String(form.get("key") ?? "");
+  const name = String(form.get("name") ?? "").trim().slice(0, 120);
+  const line = String(form.get("line") ?? "").trim().slice(0, 160);
+  if (!src || !isCertificateKind(kind)) return { error: "Invalid list." };
+  if (!name) return { error: "Enter the name for the certificate." };
+  const person = (await candidatesFor(src)).find((p) => p.key === key);
+  if (!person) return { error: "This person is no longer in the list." };
+  const [cert] = await issueCertificates([person], kind);
+  await requireDb().update(s.certificates).set({ name, line: line || null }).where(eq(s.certificates.id, cert.id));
+  await logActivity(me, "Edited certificate", `${name} (${CERTIFICATE_KINDS[kind].label})`);
+  revalidatePath(PAGE);
+  return { ok: "Saved." };
+}

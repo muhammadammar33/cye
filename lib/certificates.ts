@@ -1,0 +1,252 @@
+import "server-only";
+import { randomBytes } from "node:crypto";
+import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { MEMBERSHIP_ORGS, VOLUNTEER_TEAMS, volunteerTeam } from "@/data/event";
+import { TYPE_NAMES } from "@/lib/admin/labels";
+import { CERTIFICATE_KINDS, type CertificateKind } from "@/lib/certificateKinds";
+import { getSettings } from "@/lib/content";
+import { requireDb, schema as s } from "@/lib/db";
+import type { SubmissionType } from "@/lib/db/schema";
+import { certificateEmail, sendEmailBatch } from "@/lib/email";
+import { matchAttendance, volunteerRegistrations } from "@/lib/volunteerAttendance";
+
+export type Certificate = typeof s.certificates.$inferSelect;
+
+/** Registration forms that can receive certificates (besides competitions and volunteers, which have their own lists). */
+export const CERT_FORM_TYPES = ["visitor", "talent", "lawyers", "medical", "nasheed", "project", "startup", "ambassador", "membership"] as const satisfies readonly SubmissionType[];
+type FormType = (typeof CERT_FORM_TYPES)[number];
+
+/**
+ * Who a list of certificates is for: one competition, the volunteers (all teams or one), or one registration form.
+ * Written as a URL parameter: "competition:Hackathon", "volunteer", "volunteer:media", "form:visitor".
+ */
+export type CertSource = { kind: "competition"; competition: string } | { kind: "volunteer"; team: string } | { kind: "form"; type: FormType };
+
+export function parseSource(raw: string): CertSource | null {
+  const [head, ...rest] = raw.split(":");
+  const tail = rest.join(":");
+  if (head === "competition" && tail) return { kind: "competition", competition: tail };
+  if (head === "volunteer") return { kind: "volunteer", team: volunteerTeam(tail) ? tail : "" };
+  if (head === "form" && (CERT_FORM_TYPES as readonly string[]).includes(tail)) return { kind: "form", type: tail as FormType };
+  return null;
+}
+export const sourceParam = (src: CertSource) =>
+  src.kind === "competition" ? `competition:${src.competition}` : src.kind === "volunteer" ? `volunteer${src.team ? `:${src.team}` : ""}` : `form:${src.type}`;
+export function sourceLabel(src: CertSource) {
+  if (src.kind === "competition") return src.competition;
+  if (src.kind === "volunteer") return src.team ? (volunteerTeam(src.team)?.name ?? "Volunteers") : "All volunteers";
+  return TYPE_NAMES[src.type];
+}
+/** Volunteers get Appreciation; everyone else Participation (switch to Achievement for winners). */
+export const defaultKind = (src: CertSource): CertificateKind => (src.kind === "volunteer" ? "appreciation" : "participation");
+
+/** One person who can receive a certificate. */
+export type Candidate = {
+  key: string;
+  name: string;
+  email: string;
+  /** Default line under the name. */
+  line: string;
+  /** Shown in the admin list only: team, institution, match result... */
+  detail: string;
+  status: string;
+};
+
+const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+const ACTIVE = notInArray(s.submissions.status, ["rejected", "archived"]);
+
+function formLine(type: FormType, subject: string | null, data: Record<string, unknown>) {
+  switch (type) {
+    case "visitor":
+      return "Visitor";
+    case "talent":
+      return "Talent Tribute";
+    case "lawyers":
+      return "Lawyers Conference";
+    case "medical":
+      return "Medical Conference";
+    case "nasheed":
+      return "Nasheed Night";
+    case "project":
+      return subject ? `Project Exhibition · ${subject}` : "Project Exhibition";
+    case "startup":
+      return subject ? `Startup Arena · ${subject}` : "Startup Arena";
+    case "ambassador":
+      return "Campus Ambassador";
+    case "membership": {
+      const org = str(data.organization) || subject || "";
+      return MEMBERSHIP_ORGS.some((o) => o.name === org) ? `${org} Member` : "Member";
+    }
+  }
+}
+
+/** Everyone in a source, one row per person (each competition team member separately). */
+export async function candidatesFor(src: CertSource): Promise<Candidate[]> {
+  const db = requireDb();
+  if (src.kind === "volunteer") {
+    const [entries, regs] = await Promise.all([db.select().from(s.volunteerAttendance).orderBy(asc(s.volunteerAttendance.name)), volunteerRegistrations()]);
+    const RESULT = { matched: "Matched", other_team: "Matched · other team", unmatched: "Unmatched" };
+    return matchAttendance(entries, regs)
+      .filter((e) => !src.team || e.team === src.team)
+      .map((e) => {
+        const team = volunteerTeam(e.team);
+        return {
+          key: `vol:${e.id}`,
+          name: e.name,
+          email: e.email,
+          line: `Volunteer · ${team ? team.name.replace(/^Volunteer /, "") : e.team} Team`,
+          detail: team?.name ?? e.team,
+          status: RESULT[e.kind],
+        };
+      });
+  }
+  if (src.kind === "competition") {
+    const subs = await db
+      .select()
+      .from(s.submissions)
+      .where(and(eq(s.submissions.type, "competition"), eq(s.submissions.subject, src.competition), ACTIVE))
+      .orderBy(asc(s.submissions.id));
+    const out: Candidate[] = [];
+    for (const sub of subs) {
+      const d = (sub.data ?? {}) as Record<string, unknown>;
+      const members = Array.isArray(d.members) ? (d.members as Record<string, unknown>[]) : [];
+      const team = str(d.team);
+      const choice = str(d.language) || str(d.artCategory);
+      const line = [src.competition + (choice ? ` (${choice})` : ""), team].filter(Boolean).join(" · ");
+      const seen = new Map<string, number>();
+      for (const m of members) {
+        const name = str(m.name);
+        const email = str(m.email).toLowerCase();
+        if (!name || !email) continue;
+        const n = (seen.get(email) ?? 0) + 1;
+        seen.set(email, n);
+        out.push({
+          key: `sub:${sub.id}:${email}${n > 1 ? `:${n}` : ""}`,
+          name,
+          email,
+          line,
+          detail: [team ? `Team ${team}` : `Reg. #${sub.id}`, str(m.institution)].filter(Boolean).join(" · "),
+          status: sub.status,
+        });
+      }
+    }
+    return out;
+  }
+  const subs = await db
+    .select()
+    .from(s.submissions)
+    .where(and(eq(s.submissions.type, src.type), ACTIVE))
+    .orderBy(asc(s.submissions.name));
+  return subs.map((sub) => ({
+    key: `sub:${sub.id}:${sub.email.trim().toLowerCase()}`,
+    name: sub.name,
+    email: sub.email.trim().toLowerCase(),
+    line: formLine(src.type, sub.subject, (sub.data ?? {}) as Record<string, unknown>),
+    detail: [sub.institution, src.type === "project" || src.type === "startup" ? sub.subject : null].filter(Boolean).join(" · "),
+    status: sub.status,
+  }));
+}
+
+/** Certificates already issued for these people, of one kind, by source key. */
+export async function issuedFor(keys: string[], kind: CertificateKind) {
+  if (!keys.length) return new Map<string, Certificate>();
+  const rows: Certificate[] = [];
+  for (let i = 0; i < keys.length; i += 1000) {
+    rows.push(...(await requireDb().select().from(s.certificates).where(and(eq(s.certificates.kind, kind), inArray(s.certificates.sourceKey, keys.slice(i, i + 1000))))));
+  }
+  return new Map(rows.map((c) => [c.sourceKey, c]));
+}
+
+/** Competitions that have registrations (for the source picker), with the number of people in each. */
+export async function competitionSources() {
+  const rows = await requireDb()
+    .select({ competition: s.submissions.subject, people: sql<number>`coalesce(sum(jsonb_array_length(case when jsonb_typeof(${s.submissions.data}->'members') = 'array' then ${s.submissions.data}->'members' else '[]'::jsonb end)), 0)::int` })
+    .from(s.submissions)
+    .where(and(eq(s.submissions.type, "competition"), ACTIVE))
+    .groupBy(s.submissions.subject);
+  return rows.filter((r) => r.competition).sort((a, b) => a.competition!.localeCompare(b.competition!)) as { competition: string; people: number }[];
+}
+
+export async function formSourceCounts() {
+  const rows = await requireDb()
+    .select({ type: s.submissions.type, n: sql<number>`count(*)::int` })
+    .from(s.submissions)
+    .where(and(inArray(s.submissions.type, [...CERT_FORM_TYPES]), ACTIVE))
+    .groupBy(s.submissions.type);
+  return Object.fromEntries(rows.map((r) => [r.type, r.n])) as Partial<Record<FormType, number>>;
+}
+
+export async function volunteerSourceCounts() {
+  const rows = await requireDb().select({ team: s.volunteerAttendance.team, n: sql<number>`count(*)::int` }).from(s.volunteerAttendance).groupBy(s.volunteerAttendance.team);
+  const counts = Object.fromEntries(rows.map((r) => [r.team, r.n])) as Record<string, number>;
+  return { total: rows.reduce((t, r) => t + r.n, 0), teams: VOLUNTEER_TEAMS.map((t) => ({ ...t, n: counts[t.slug] ?? 0 })) };
+}
+
+/** 128-bit random token in lowercase hex (public URLs are lowercased). */
+const newToken = () => randomBytes(16).toString("hex");
+
+/**
+ * Creates or updates certificates for these people. A certificate that already exists keeps its token and any name
+ * or line an admin edited, unless `line` is given (then every certificate gets that line).
+ */
+export async function issueCertificates(people: Candidate[], kind: CertificateKind, line?: string | null): Promise<Certificate[]> {
+  if (!people.length) return [];
+  const existing = await issuedFor(people.map((p) => p.key), kind);
+  const db = requireDb();
+  const out: Certificate[] = [];
+  const fresh = people.filter((p) => !existing.has(p.key));
+  for (let i = 0; i < fresh.length; i += 500) {
+    const rows = await db
+      .insert(s.certificates)
+      .values(fresh.slice(i, i + 500).map((p) => ({ token: newToken(), sourceKey: p.key, kind, name: p.name, email: p.email, line: line ?? p.line })))
+      .onConflictDoNothing()
+      .returning();
+    out.push(...rows);
+  }
+  for (const p of people) {
+    const cert = existing.get(p.key);
+    if (!cert) continue;
+    const next = { email: p.email, ...(line !== undefined && line !== null ? { line } : {}) };
+    if (next.email !== cert.email || (next.line !== undefined && next.line !== cert.line)) {
+      const [row] = await db.update(s.certificates).set(next).where(eq(s.certificates.id, cert.id)).returning();
+      out.push(row);
+    } else out.push(cert);
+  }
+  return out;
+}
+
+/** Emails each certificate to its holder and records when. Returns how many were sent. */
+export async function emailCertificates(list: Certificate[], origin: string) {
+  if (!list.length) return 0;
+  const settings = await getSettings();
+  const ctx = { origin, social: settings.social_links };
+  let sent = 0;
+  for (let i = 0; i < list.length; i += 100) {
+    const chunk = list.slice(i, i + 100);
+    const ok = await sendEmailBatch(
+      chunk.map((c) => ({
+        to: c.email,
+        subject: `Your Certificate of ${CERTIFICATE_KINDS[c.kind as CertificateKind]?.label ?? "Participation"} | Capital Youth Expo 2026`,
+        html: certificateEmail(ctx, { name: c.name, kind: c.kind as CertificateKind, line: c.line, url: `${origin}/certificate/${c.token}` }),
+        replyTo: settings.inboxes.info,
+      })),
+      { kind: "certificate", label: `${chunk.length} certificate${chunk.length === 1 ? "" : "s"}` },
+    );
+    if (ok) {
+      await requireDb().update(s.certificates).set({ emailedAt: new Date() }).where(inArray(s.certificates.id, chunk.map((c) => c.id)));
+      sent += chunk.length;
+    }
+    if (i + 100 < list.length) await new Promise((r) => setTimeout(r, 1000));
+  }
+  return sent;
+}
+
+export async function certificateByToken(token: string) {
+  if (!/^[0-9a-f]{32}$/.test(token)) return null;
+  const [cert] = await requireDb().select().from(s.certificates).where(eq(s.certificates.token, token)).limit(1);
+  return cert ?? null;
+}
+
+export async function markCertificateViewed(id: number) {
+  await requireDb().update(s.certificates).set({ viewedAt: new Date() }).where(and(eq(s.certificates.id, id), sql`${s.certificates.viewedAt} is null`));
+}
