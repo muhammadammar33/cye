@@ -218,6 +218,30 @@ export const volunteerAttendance = pgTable(
   (t) => [uniqueIndex("volunteer_attendance_team_email_idx").on(t.team, t.email)],
 );
 
+/**
+ * Certificates issued to participants, volunteers and other registrants. `sourceKey` ties a certificate to the
+ * person it was made for ("sub:<submission id>:<email>" or "vol:<attendance id>"); a person can hold one certificate
+ * of each kind (participation, appreciation, achievement). The public page is /certificate/<token>.
+ */
+export const certificates = pgTable(
+  "certificates",
+  {
+    id: serial("id").primaryKey(),
+    token: text("token").notNull().unique(),
+    sourceKey: text("source_key").notNull(),
+    /** "participation" | "appreciation" | "achievement" */
+    kind: text("kind").notNull(),
+    name: text("name").notNull(),
+    email: text("email").notNull(),
+    /** The line under the name, e.g. "Hackathon · Initial Commit" or "1st Position · Hackathon". */
+    line: text("line"),
+    emailedAt: timestamp("emailed_at", { withTimezone: true }),
+    viewedAt: timestamp("viewed_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("certificates_source_kind_idx").on(t.sourceKey, t.kind)],
+);
+
 export const settings = pgTable("settings", {
   key: text("key").primaryKey(),
   value: jsonb("value").notNull(),

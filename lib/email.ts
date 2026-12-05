@@ -7,6 +7,7 @@ import type { SubmissionType } from "@/lib/db/schema";
 import type { PaymentSettings } from "@/lib/defaults";
 import { phoneList, whatsappLink } from "@/lib/phone";
 import { boldParts } from "@/lib/judgeEmail";
+import { CERTIFICATE_KINDS, type CertificateKind } from "@/lib/certificateKinds";
 import { entryIdFor, PASS_CATEGORIES, type PassCategory } from "@/lib/passCategories";
 
 type Mail = { to: string | string[]; subject: string; html: string; replyTo?: string; cc?: string[] };
@@ -363,6 +364,24 @@ ${entranceTips(pass.category)}
 }
 
 /** Renders an admin-written message to email HTML: paragraphs, **bold**, and clickable links. */
+/** A certificate is ready: a link to view and download it. */
+export function certificateEmail(ctx: EmailContext, c: { name: string; kind: CertificateKind; line: string | null; url: string }) {
+  const k = CERTIFICATE_KINDS[c.kind];
+  const body = `<p style="margin:0 0 14px">Dear ${esc(c.name)},</p>
+<p style="margin:0 0 14px">Thank you for being part of <strong>${esc(EVENT.name)}</strong> on ${esc(EVENT.date)} at ${esc(EVENT.venue)}, ${esc(EVENT.city)}. ${
+    c.kind === "appreciation"
+      ? "We are grateful for your time, hard work and dedication, which helped make the expo a success."
+      : c.kind === "achievement"
+        ? "Congratulations on your outstanding performance."
+        : "Your enthusiasm and active involvement made the expo what it was."
+  }</p>
+<p style="margin:0 0 18px">Your <strong>Certificate of ${esc(k.label)}</strong>${c.line ? ` (${esc(c.line)})` : ""} is ready. Open it to view it and download it as a PDF.</p>
+<p style="margin:0 0 18px;text-align:center">${button(c.url, "View my certificate")}</p>
+<p style="margin:0 0 6px;font-size:13px;color:#6b7280">If the button does not work, copy this link into your browser:<br><a href="${esc(c.url)}" style="color:${BLUE};word-break:break-all">${esc(c.url)}</a></p>
+<p style="margin:16px 0 0">We hope to see you again at the next edition.<br><strong>Team Capital Youth Expo</strong></p>`;
+  return layout(ctx, { preheader: `Your Certificate of ${k.label} from ${EVENT.shortName} is ready.`, eyebrow: "CERTIFICATE", title: `Your Certificate of ${k.label}`, body });
+}
+
 function renderMessage(text: string): string {
   const linkify = (escaped: string) => escaped.replace(/(https?:\/\/[^\s<]+)/g, (u) => `<a href="${u}" style="color:${ORANGE};font-weight:bold;word-break:break-all">${u}</a>`);
   return text
