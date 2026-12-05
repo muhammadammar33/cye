@@ -15,6 +15,8 @@ export type Winner = {
   team?: string;
   /** People named for this place, tried in order when the team name is not found. */
   names: string[];
+  /** Narrows a common name to the right person, e.g. /wah/i for "Abdullah, University of Wah". */
+  institution?: RegExp;
   /** Matched against project submissions (Project Exhibition) rather than competition registrations. */
   project?: boolean;
 };
@@ -81,11 +83,13 @@ export const WINNERS: Winner[] = [
   w("Graphic Design", GRAPHIC, 2, ["Amna Qaiser"]),
   w("Graphic Design", GRAPHIC, 3, ["Aiman Daud"]),
 
+  w("Painting", ARTS, 1, ["Abdullah"], { category: "Painting", institution: /wah/i }),
+  w("Painting", ARTS, 2, ["Emaan Fatima", "Eman Fatima"], { category: "Painting" }),
+  w("Painting", ARTS, 3, ["Zahraa Khan", "Zahra Khan"], { category: "Painting" }),
   w("Urdu Calligraphy", ARTS, 1, ["Sakina"], { category: "Urdu Calligraphy" }),
-  w("Urdu Calligraphy", ARTS, 2, ["Eman Fatima"], { category: "Urdu Calligraphy" }),
+  w("Urdu Calligraphy", ARTS, 2, ["Hayan"], { category: "Urdu Calligraphy" }),
   w("Urdu Calligraphy", ARTS, 3, ["Saman Zafar"], { category: "Urdu Calligraphy" }),
-  w("Painting", ARTS, null, ["Qandeel Rubab"], { category: "Painting" }),
-  w("Painting", ARTS, 3, ["Zahra Khan"], { category: "Painting" }),
+  w("Urdu Calligraphy", ARTS, 3, ["Sheikh Mudassir Ahmad", "Mudassir Ahmad"], { category: "Urdu Calligraphy" }),
 
   w("Project Exhibition", /./, 1, ["Areeba Shahzad"], { team: "Probiotic", project: true }),
   w("Project Exhibition", /./, 2, ["Mohib Ahmed Malik"], { team: "Autovendi", project: true }),

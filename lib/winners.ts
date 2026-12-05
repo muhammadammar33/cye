@@ -34,7 +34,10 @@ const category = (sub: Submission) => String(data(sub).language ?? data(sub).art
 
 /** The registration a winner belongs to: by team name first, then by any named person, preferring the given category. */
 function findRegistration(winner: Winner, regs: Submission[]): { sub: Submission; by: string } | null {
-  const inComp = regs.filter((r) => (winner.project ? r.type === "project" : r.type === "competition" && winner.match.test(r.subject ?? "")));
+  const all = regs.filter((r) => (winner.project ? r.type === "project" : r.type === "competition" && winner.match.test(r.subject ?? "")));
+  // A winner known by a common name ("Abdullah") is looked for at their institution first.
+  const atInstitution = winner.institution ? all.filter((r) => winner.institution!.test(r.institution ?? "") || members(r).some((m) => winner.institution!.test(String(m.institution ?? "")))) : [];
+  const inComp = atInstitution.length ? atInstitution : all;
   const tries = winner.category ? [inComp.filter((r) => category(r) === winner.category), inComp] : [inComp];
   for (const pool of tries) {
     if (winner.team) {
