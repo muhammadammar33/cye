@@ -1,12 +1,13 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import type { ActionState } from "@/app/admin/actions";
 import { logActivity } from "@/lib/admin/log";
 import { requireAdmin } from "@/lib/auth";
 import { CERTIFICATE_KINDS, isCertificateKind } from "@/lib/certificateKinds";
-import { candidatesFor, emailCertificates, issueCertificates, issuedFor, parseSource, sourceLabel } from "@/lib/certificates";
+import { candidatesFor, emailCertificates, issueCertificates, issuedFor, manualPrefix, parseSource, sourceLabel } from "@/lib/certificates";
 import { requireDb, schema as s } from "@/lib/db";
 import { passOrigin } from "@/lib/passes";
 
@@ -62,4 +63,31 @@ export async function saveCertificate(_prev: ActionState, form: FormData): Promi
   await logActivity(me, "Edited certificate", `${name} (${CERTIFICATE_KINDS[kind].label})`);
   revalidatePath(PAGE);
   return { ok: "Saved." };
+}
+
+/** Adds someone without a pass (e.g. a core team member) to the Core Team or Focal Persons list. Not emailed. */
+export async function addCertificatePerson(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const me = await requireAdmin();
+  const src = parseSource(String(form.get("source") ?? ""));
+  const kind = String(form.get("kind") ?? "");
+  if (!src || src.kind !== "pass" || !isCertificateKind(kind)) return { error: "People can be added to the Core Team and Focal Persons lists only." };
+  const name = String(form.get("name") ?? "").trim().slice(0, 120);
+  const email = String(form.get("email") ?? "").trim().toLowerCase().slice(0, 200);
+  const line = String(form.get("line") ?? "").trim().slice(0, 160);
+  if (!name) return { error: "Enter the name." };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter a valid email." };
+  const key = `${manualPrefix(src.category)}${randomBytes(4).toString("hex")}`;
+  await issueCertificates([{ key, name, email, line, detail: "", status: "" }], kind);
+  await logActivity(me, "Added certificate person", `${name} <${email}> (${sourceLabel(src)})`);
+  revalidatePath(PAGE);
+  return { ok: `Added ${name}.` };
+}
+
+/** Removes a person added by hand (and their certificates). */
+export async function removeCertificatePerson(key: string) {
+  const me = await requireAdmin();
+  if (!key.startsWith("manual:")) return;
+  const rows = await requireDb().delete(s.certificates).where(eq(s.certificates.sourceKey, key)).returning();
+  if (rows[0]) await logActivity(me, "Removed certificate person", `${rows[0].name} <${rows[0].email}>`);
+  revalidatePath(PAGE);
 }
