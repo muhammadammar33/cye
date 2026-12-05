@@ -480,18 +480,14 @@ footer{border-top:1px solid var(--line);background:#fff;margin-top:40px}
             <!-- timer -->
             <section class="card timer">
               <h3><svg class="i"><use href="#i-clock"/></svg>Pitch timer</h3>
-              <div class="phases">
-                <button class="phase" data-phase="0" aria-pressed="true"><b>Live pitch</b><small>5:00 max · presentation + demo</small></button>
-                <button class="phase" data-phase="1" aria-pressed="false"><b>Jury Q&amp;A</b><small>2:00</small></button>
-              </div>
-              <div class="clock" id="clock"><div class="ring"></div><div class="ph" id="clockPh">Live pitch</div><div class="t" id="clockT">5:00</div><div class="bar"><i id="clockBar"></i></div></div>
+              <div class="sub">20 minutes per team: pitch, live demo and jury Q&amp;A together.</div>
+              <div class="clock" id="clock"><div class="ring"></div><div class="ph" id="clockPh">Pitch + Q&amp;A</div><div class="t" id="clockT">20:00</div><div class="bar"><i id="clockBar"></i></div></div>
               <div class="tctl">
                 <button class="btn blue" id="tStart"><svg class="i"><use href="#i-play"/></svg><span>Start</span></button>
-                <button class="btn" id="tNext"><svg class="i"><use href="#i-skip"/></svg>Q&amp;A</button>
                 <button class="btn ghost" id="tReset" title="Reset"><svg class="i"><use href="#i-reset"/></svg></button>
                 <button class="btn ghost" id="tPresent" title="Project full-screen timer"><svg class="i"><use href="#i-max"/></svg></button>
               </div>
-              <div class="kbd"><kbd>Space</kbd> start/pause · <kbd>Q</kbd> Q&amp;A · <kbd>R</kbd> reset · <kbd>F</kbd> full screen · <label style="cursor:pointer"><input type="checkbox" id="tSound" checked> chime</label></div>
+              <div class="kbd"><kbd>Space</kbd> start/pause · <kbd>R</kbd> reset · <kbd>F</kbd> full screen · <label style="cursor:pointer"><input type="checkbox" id="tSound" checked> chime</label></div>
             </section>
 
             <!-- checklist -->
@@ -589,11 +585,11 @@ footer{border-top:1px solid var(--line);background:#fff;margin-top:40px}
           <li><b>Innovation &amp; Creativity — 25%.</b> Novelty of the approach and creativity in addressing the chosen track's problem statement.</li>
           <li><b>Technical Execution &amp; Functionality — 25%.</b> Working status of the live prototype, system stability, and effective integration of code/AI/APIs.</li>
           <li><b>Real-World Impact &amp; Viability — 25%.</b> Practical usefulness, scalability, and potential to solve real community, campus, or industry needs.</li>
-          <li><b>Presentation, UI/UX &amp; Pitch Clarity — 25%.</b> User interface quality, clarity of the live demonstration, and effectiveness of the 5-minute pitch.</li>
+          <li><b>Presentation, UI/UX &amp; Pitch Clarity — 25%.</b> User interface quality, clarity of the live demonstration, and effectiveness of the pitch.</li>
         </ul></section>
       <section class="card"><h3><svg class="i"><use href="#i-clock"/></svg>Grand Finale format</h3>
         <ul>
-          <li><b>Live presentation:</b> maximum 5 minutes, followed by <b>2 minutes of Jury Q&amp;A</b>.</li>
+          <li><b>Time slot:</b> <b>20 minutes per team</b> for the pitch, live demo and jury Q&amp;A together (09:00–12:35, break 10:40–10:55).</li>
           <li><b>Reporting:</b> finalists report to their exhibition desk or stage at least <b>15 minutes</b> before their slot. Late arrival = automatic forfeit.</li>
           <li><b>Feature freeze:</b> major development froze at the Nov 28, 11:59 PM deadline; only minor environment/configuration fixes are allowed before live judging.</li>
           <li>Online Build Phase: Nov 16 – Nov 28, 2026.</li>
@@ -649,12 +645,12 @@ footer{border-top:1px solid var(--line);background:#fff;margin-top:40px}
   <svg class="arcs" viewBox="0 0 400 400" aria-hidden="true" style="right:-120px;top:-140px;width:560px;height:560px"><circle cx="200" cy="200" r="190" fill="none" stroke="#fff" stroke-width="10"/><circle cx="200" cy="200" r="150" fill="none" stroke="#f4782a" stroke-width="16"/></svg>
   <div class="lg"><img src="/brand/cye-emblem.png" alt=""><b>Capital Youth Expo<br>Hackathon Grand Finale</b></div>
   <button class="close" id="presentClose" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
-  <div class="ph" id="pPh">Live pitch</div>
+  <div class="ph" id="pPh">Pitch + Q&amp;A</div>
   <div class="tn" id="pTeam"></div>
   <div class="tk" id="pTrack"></div>
-  <div class="t" id="pT">5:00</div>
+  <div class="t" id="pT">20:00</div>
   <div class="bar"><i id="pBar"></i></div>
-  <div class="hint">Space start/pause · Q Q&amp;A · R reset · Esc close</div>
+  <div class="hint">Space start/pause · R reset · Esc close</div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -678,8 +674,8 @@ const CRITERIA = [
    probes:['Does the live demo work?','Stable, no crashes?','Integration depth']},
   {key:'impact', name:'Real-World Impact & Viability', short:'Impact', desc:'Practical usefulness, scalability, and potential to solve real community, campus, or industry needs.',
    probes:['Real users & need?','Can it scale?','Sustainable path?']},
-  {key:'pitch', name:'Presentation, UI/UX & Pitch Clarity', short:'Pitch & UX', desc:'User interface quality, clarity of the live demonstration, and effectiveness of the 5-minute pitch.',
-   probes:['Clean, usable UI?','Clear demo?','Within 5 minutes? Strong Q&A?']},
+  {key:'pitch', name:'Presentation, UI/UX & Pitch Clarity', short:'Pitch & UX', desc:'User interface quality, clarity of the live demonstration, and effectiveness of the pitch.',
+   probes:['Clean, usable UI?','Clear demo?','Within the time slot? Strong Q&A?']},
 ];
 const MAX = 25;
 const CHECKS = [
@@ -692,7 +688,9 @@ const CHECKS = [
   {key:'freeze', t:'Feature freeze respected', s:'Only minor config fixes after Nov 28, 11:59 PM'},
   {key:'orig', t:'Originality verified', s:'Core logic built Nov 16–28; nothing undisclosed or cloned'},
 ];
-const PHASES = [{label:'Live pitch', secs:300},{label:'Jury Q&A', secs:120}];
+// Grand Finale schedule: one 20-minute slot per team for pitch, demo and Q&A together.
+const PHASES = [{label:'Pitch + Q&A', secs:1200}];
+const WARN_MS = 5 * 60000;
 const KEY = 'cye-hk-jury-v1';
 
 /* ================= state ================= */
@@ -917,7 +915,7 @@ function chime(freq, n) {
 }
 function fmtT(ms) { const neg = ms < 0, s = Math.ceil(Math.abs(ms)/1000 - (neg ? 1 : 0)); const v = neg ? Math.floor(Math.abs(ms)/1000) : Math.ceil(ms/1000); return (neg?'+':'') + Math.floor(v/60) + ':' + String(v%60).padStart(2,'0'); }
 function drawTimer() {
-  const tot = PHASES[T.phase].secs*1000, cls = T.left <= 0 ? 'over' : T.left <= 60000 ? 'warn' : '';
+  const tot = PHASES[T.phase].secs*1000, cls = T.left <= 0 ? 'over' : T.left <= WARN_MS ? 'warn' : '';
   const txt = fmtT(T.left), pct = Math.min(100, (1 - Math.max(0,T.left)/tot) * 100);
   $('#clockT').textContent = txt; $('#pT').textContent = txt;
   $('#clockPh').textContent = $('#pPh').textContent = PHASES[T.phase].label + (T.left <= 0 ? ' · overtime' : '');
@@ -925,11 +923,11 @@ function drawTimer() {
   $('#clockBar').style.width = $('#pBar').style.width = pct + '%';
   $$('.phase').forEach(b => b.setAttribute('aria-pressed', +b.dataset.phase === T.phase));
   $('#tStart').innerHTML = T.running ? icon('pause') + '<span>Pause</span>' : icon('play') + `<span>${T.left < tot ? 'Resume' : 'Start'}</span>`;
-  $('#tNext').disabled = T.phase === 1;
 }
 function tick() {
   if (!T.running) return; const now = performance.now(); T.left -= now - T.last; T.last = now;
-  if (T.left <= 60000 && !T.chimed.min && T.phase === 0) { T.chimed.min = 1; chime(880,1); }
+  if (T.left <= WARN_MS && !T.chimed.five) { T.chimed.five = 1; chime(880,1); }
+  if (T.left <= 60000 && !T.chimed.min) { T.chimed.min = 1; chime(880,2); }
   if (T.left <= 0 && !T.chimed.end) { T.chimed.end = 1; chime(660,3); }
   drawTimer();
 }
@@ -939,7 +937,6 @@ function setPhase(p) { T = {phase:p, left:PHASES[p].secs*1000, running:false, la
 function resetTimer() { setPhase(0); }
 $('#tStart').onclick = toggleTimer;
 $('#tReset').onclick = () => setPhase(T.phase);
-$('#tNext').onclick = () => { setPhase(1); toggleTimer(); };
 $$('.phase').forEach(b => b.onclick = () => setPhase(+b.dataset.phase));
 function updatePresentInfo() { const t = curTeam(); $('#pTeam').textContent = t ? t.name : ''; $('#pTrack').textContent = t ? `Track ${t.track} · ${trackOf(t.track).name}${t.project ? ' · ' + t.project : ''}` : ''; }
 function openPresent() { updatePresentInfo(); $('#present').hidden = false; try { $('#present').requestFullscreen?.(); } catch(e){} }
@@ -951,7 +948,6 @@ document.addEventListener('keydown', e => {
   if ($('#view-stage').hidden && $('#present').hidden) return;
   const k = e.key.toLowerCase();
   if (k === ' ') { e.preventDefault(); toggleTimer(); }
-  else if (k === 'q') { setPhase(1); toggleTimer(); }
   else if (k === 'r') setPhase(T.phase);
   else if (k === 'f') ($('#present').hidden ? openPresent() : closePresent());
   else if (k === 'escape') closePresent();
