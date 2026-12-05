@@ -11,6 +11,7 @@ import { Hero } from "@/components/Hero";
 import { LawyersSpotlight } from "@/components/LawyersSpotlight";
 import { MedicalSpotlight } from "@/components/MedicalSpotlight";
 import { NasheedFloating } from "@/components/NasheedFloating";
+import { SponsorsWall } from "@/components/SponsorsWall";
 import { SiteChrome } from "@/components/SiteChrome";
 import { Sponsorship } from "@/components/Sponsorship";
 import { Stalls } from "@/components/Stalls";
@@ -37,6 +38,7 @@ export default async function HomePage() {
         <MedicalSpotlight />
         <Achievements />
         <Gallery />
+        <SponsorsWall />
         <AdvisoryBoard />
         <Guests />
         <Sponsorship />
