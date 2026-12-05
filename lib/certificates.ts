@@ -67,6 +67,7 @@ export const defaultKind = (src: CertSource): CertificateKind =>
 const CERT_FOCAL_PERSONS = [
   { key: "project-exhibition", what: "Project Exhibition", name: FOCAL_PERSONS.projectExhibition.name },
   { key: "lawyers-conference", what: "Lawyers Conference", name: FOCAL_PERSONS.lawyersConference.name },
+  { key: "medical-conference", what: "Medical Conference", name: FOCAL_PERSONS.medicalColleges.name },
 ];
 
 /** Source keys of people an admin added by hand to a list, e.g. "manual:team:3f2a9c1d". */
