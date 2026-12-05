@@ -211,6 +211,8 @@ export const REGISTRATION_OPEN = {
   medical: true,
   membership: true,
   nasheed: true,
+  /** The six post-event volunteer attendance forms (/volunteer-attendance). */
+  volunteer_attendance: true,
 };
 
 export type NavItem = {
@@ -452,6 +454,21 @@ export const VOLUNTEER_ROLES = [
   { name: "Stage Management", desc: "Sessions, competitions, and speaker flow." },
 ];
 
+/**
+ * Teams for the post-event volunteer attendance forms (/volunteer-attendance/<slug>). `role` is the matching
+ * "Preferred role" from the volunteer registration form, used to flag volunteers who worked in another team.
+ */
+export const VOLUNTEER_TEAMS = [
+  { slug: "operations", name: "Volunteer Operation", role: "Operations" },
+  { slug: "media", name: "Volunteer Media", role: "Media & Content" },
+  { slug: "hospitality", name: "Volunteer Hospitality", role: "Hospitality" },
+  { slug: "stage-management", name: "Volunteer Stage Management", role: "Stage Management" },
+  { slug: "desk-management", name: "Volunteer Desk Management", role: "Registration Desk" },
+  { slug: "outreach", name: "Volunteer Outreach", role: "Outreach" },
+] as const;
+export type VolunteerTeam = (typeof VOLUNTEER_TEAMS)[number];
+export const volunteerTeam = (slug: string) => VOLUNTEER_TEAMS.find((t) => t.slug === slug);
+
 /** Lawyers Conference: a free panel discussion at the expo. Registration confirms a seat; approved participants get a pass. */
 export const LAWYERS_CONFERENCE = {
   topic: "Amend, Adapt or Abandon? Debating the Constitutional Future of Pakistan",
@@ -498,7 +515,7 @@ export const MEDICAL_CONFERENCE = {
 
 export const NASHEED_NIGHT = {
   /** Flip to false to remove the Nasheed Night promotion (top bar + home banner) from the whole site. */
-  promote: true,
+  promote: false,
   name: "Nasheed Night",
   /** Shown as a large headline and a subtitle underneath (edit these freely). */
   headline: "Nasheed Night",

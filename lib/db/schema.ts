@@ -1,4 +1,4 @@
-import { boolean, index, integer, jsonb, pgEnum, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgEnum, pgTable, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 export const SUBMISSION_TYPES = [
   "competition",
@@ -192,6 +192,30 @@ export const emailOutbox = pgTable(
     sentAt: timestamp("sent_at", { withTimezone: true }),
   },
   (t) => [index("email_outbox_status_idx").on(t.status), index("email_outbox_batch_idx").on(t.batchId)],
+);
+
+/**
+ * Post-event attendance forms for volunteers (one per team), used to decide who gets a certificate. Each entry is
+ * matched to the volunteer's original registration by email or phone when the admin page is viewed; `submissionId`
+ * is set only when an admin links an entry to a registration by hand.
+ */
+export const volunteerAttendance = pgTable(
+  "volunteer_attendance",
+  {
+    id: serial("id").primaryKey(),
+    /** Team slug, e.g. "operations" (see VOLUNTEER_TEAMS). */
+    team: text("team").notNull(),
+    name: text("name").notNull(),
+    /** Stored in lower case. One entry per email per team: a second submission updates the first. */
+    email: text("email").notNull(),
+    phone: text("phone").notNull(),
+    /** "What did you do at the event?" */
+    work: text("work").notNull(),
+    submissionId: integer("submission_id").references(() => submissions.id, { onDelete: "set null" }),
+    ip: text("ip"),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("volunteer_attendance_team_email_idx").on(t.team, t.email)],
 );
 
 export const settings = pgTable("settings", {

@@ -15,6 +15,8 @@ const REG_LABELS: Record<string, string> = {
   lawyers: "Lawyers Conference registration",
   medical: "Medical Conference registration",
   membership: "Membership forms",
+  nasheed: "Nasheed Night registration",
+  volunteer_attendance: "Volunteer attendance forms",
 };
 
 export function SettingsForm({ settings }: { settings: SiteSettings }) {

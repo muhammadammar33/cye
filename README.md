@@ -48,6 +48,7 @@ Deploy on Vercel from this repo. See **Backend & admin dashboard** below for the
 | `/ambassadors`  | Campus Ambassador application                                  |
 | `/volunteers`   | Volunteer roles + sign-up                                      |
 | `/contact`      | Department contacts, venue, message form                       |
+| `/hackathon-jury` | Hackathon Grand Finale jury console: pitch timer, 4×25 scorecard, leaderboard (static page in `public/judging/`, data kept in each judge's browser; not indexed) |
 
 `/competition`, `/ambassador`, `/volunteer`, `/project`, `/startup`, and `/visitor` redirect to the plural routes; `/register` redirects to `/competitions`.
 

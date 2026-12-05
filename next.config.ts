@@ -11,6 +11,10 @@ const nextConfig: NextConfig = {
     serverActions: { bodySizeLimit: "4mb" },
   },
   agentRules: false,
+  async rewrites() {
+    // Hackathon jury console: a self-contained page in public/judging (scores stay in each judge's browser).
+    return [{ source: "/hackathon-jury", destination: "/judging/hackathon.html" }];
+  },
   async redirects() {
     return [
       { source: "/competition", destination: "/competitions", permanent: true },
