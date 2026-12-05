@@ -1,8 +1,8 @@
 "use client";
 
-import { Check, Eye, Loader2, Pencil, Send } from "lucide-react";
+import { Check, Eye, Loader2, Pencil, Send, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { saveCertificate, sendCertificates } from "@/app/admin/certificateActions";
+import { removeCertificatePerson, saveCertificate, sendCertificates } from "@/app/admin/certificateActions";
 import { FormMessage, inputClass, SubmitButton, useFormAction } from "@/components/admin/ui";
 import { cn } from "@/lib/cn";
 
@@ -194,6 +194,18 @@ export function CertificateTable({ rows, source, kind, kindLabel, unsent }: { ro
                             {r.cert?.emailedAt ? "Re-send" : "Send"}
                           </button>
                         </form>
+                        {r.key.startsWith("manual:") ? (
+                          <form
+                            action={removeCertificatePerson.bind(null, r.key)}
+                            onSubmit={(event) => {
+                              if (!window.confirm(`Remove ${name} from this list?`)) event.preventDefault();
+                            }}
+                          >
+                            <button type="submit" aria-label={`Remove ${name}`} className="inline-flex items-center rounded-lg border border-red-200 px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50">
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                            </button>
+                          </form>
+                        ) : null}
                       </div>
                       {singleKey === r.key && single.state && !single.pending ? (
                         <div className="mt-1.5">

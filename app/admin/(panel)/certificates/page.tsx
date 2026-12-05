@@ -1,4 +1,5 @@
 import { Award } from "lucide-react";
+import { AddCertificatePerson } from "@/components/admin/AddCertificatePerson";
 import { CertificateTable, type CertRow } from "@/components/admin/CertificateTable";
 import { PageHeader } from "@/components/admin/StatusBadge";
 import { inputClass } from "@/components/admin/ui";
@@ -11,6 +12,8 @@ import {
   defaultKind,
   formSourceCounts,
   issuedFor,
+  PASS_GROUPS,
+  passSourceCounts,
   parseSource,
   sourceLabel,
   sourceParam,
@@ -27,7 +30,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
   const q = one(params.q).slice(0, 100).toLowerCase();
   const sent = one(params.sent);
 
-  const [competitions, forms, volunteers] = await Promise.all([competitionSources(), formSourceCounts(), volunteerSourceCounts()]);
+  const [competitions, forms, volunteers, passGroups] = await Promise.all([competitionSources(), formSourceCounts(), volunteerSourceCounts(), passSourceCounts()]);
 
   const link = (over: Record<string, string>) => {
     const sp = new URLSearchParams({ ...(src && { source: sourceParam(src) }), ...(kind && { kind }), ...(q && { q }), ...(sent && { sent }), ...over });
@@ -79,6 +82,16 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
               </a>
             ))}
             {!competitions.length ? <span className="text-sm text-slate-400">No competition registrations.</span> : null}
+          </div>
+        </div>
+        <div>
+          <p className="mb-2 text-xs font-bold uppercase tracking-widest text-slate-500">Core team &amp; focal persons (from their passes)</p>
+          <div className="flex flex-wrap gap-2">
+            {(Object.keys(PASS_GROUPS) as (keyof typeof PASS_GROUPS)[]).map((g) => (
+              <a key={g} href={link({ source: `pass:${g}`, kind: "", q: "", sent: "" })} className={chip(current === `pass:${g}`)}>
+                {PASS_GROUPS[g]} <span className="opacity-70">({passGroups[g]})</span>
+              </a>
+            ))}
           </div>
         </div>
         <div>
@@ -148,6 +161,9 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
           <p className="mb-3 text-xs text-slate-500">
             Sending the <strong>{CERTIFICATE_KINDS[kind].label}</strong> certificate. A person can get one of each type (e.g. Participation and Achievement for a winning team).
           </p>
+          {src.kind === "pass" ? (
+            <AddCertificatePerson source={current} kind={kind} linePlaceholder={src.category === "focal" ? "e.g. Focal Person · Robo War" : "e.g. Director Operations"} />
+          ) : null}
           <CertificateTable key={`${current}|${kind}`} rows={rows} source={current} kind={kind} kindLabel={CERTIFICATE_KINDS[kind].label} unsent={unsent} />
         </>
       ) : (
