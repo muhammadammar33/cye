@@ -9,6 +9,7 @@ import { requireDb, schema as s } from "@/lib/db";
 import type { SubmissionType } from "@/lib/db/schema";
 import { certificateEmail, sendEmailBatch } from "@/lib/email";
 import { matchAttendance, volunteerRegistrations } from "@/lib/volunteerAttendance";
+import { winnerCompetitions, winnerPeople } from "@/lib/winners";
 
 export type Certificate = typeof s.certificates.$inferSelect;
 
@@ -24,7 +25,8 @@ export type CertSource =
   | { kind: "competition"; competition: string }
   | { kind: "volunteer"; team: string }
   | { kind: "form"; type: FormType }
-  | { kind: "pass"; category: PassGroup };
+  | { kind: "pass"; category: PassGroup }
+  | { kind: "winners"; competition: string };
 
 /** People with hand-issued passes (no registration form): the core event team and focal persons. */
 export const PASS_GROUPS = { team: "Core Team", focal: "Focal Persons" } as const;
@@ -37,6 +39,7 @@ export function parseSource(raw: string): CertSource | null {
   if (head === "volunteer") return { kind: "volunteer", team: volunteerTeam(tail) ? tail : "" };
   if (head === "form" && (CERT_FORM_TYPES as readonly string[]).includes(tail)) return { kind: "form", type: tail as FormType };
   if (head === "pass" && tail in PASS_GROUPS) return { kind: "pass", category: tail as PassGroup };
+  if (head === "winners") return { kind: "winners", competition: winnerCompetitions().some((c) => c.slug === tail) ? tail : "" };
   return null;
 }
 export const sourceParam = (src: CertSource) =>
@@ -46,15 +49,19 @@ export const sourceParam = (src: CertSource) =>
       ? `volunteer${src.team ? `:${src.team}` : ""}`
       : src.kind === "pass"
         ? `pass:${src.category}`
-        : `form:${src.type}`;
+        : src.kind === "winners"
+          ? `winners${src.competition ? `:${src.competition}` : ""}`
+          : `form:${src.type}`;
 export function sourceLabel(src: CertSource) {
   if (src.kind === "competition") return src.competition;
   if (src.kind === "volunteer") return src.team ? (volunteerTeam(src.team)?.name ?? "Volunteers") : "All volunteers";
   if (src.kind === "pass") return PASS_GROUPS[src.category];
+  if (src.kind === "winners") return src.competition ? `Winners · ${winnerCompetitions().find((c) => c.slug === src.competition)?.name}` : "All winners";
   return TYPE_NAMES[src.type];
 }
 /** Volunteers, the core team and focal persons get Appreciation; everyone else Participation (Achievement for winners). */
-export const defaultKind = (src: CertSource): CertificateKind => (src.kind === "volunteer" || src.kind === "pass" ? "appreciation" : "participation");
+export const defaultKind = (src: CertSource): CertificateKind =>
+  src.kind === "winners" ? "achievement" : src.kind === "volunteer" || src.kind === "pass" ? "appreciation" : "participation";
 
 /** Source keys of people an admin added by hand to a list, e.g. "manual:team:3f2a9c1d". */
 export const manualPrefix = (group: PassGroup) => `manual:${group}:`;
@@ -129,6 +136,7 @@ export async function candidatesFor(src: CertSource): Promise<Candidate[]> {
         };
       });
   }
+  if (src.kind === "winners") return winnerPeople(src.competition);
   if (src.kind === "pass") {
     const [passes, manual] = await Promise.all([
       db
@@ -275,7 +283,8 @@ export async function issueCertificates(people: Candidate[], kind: CertificateKi
   for (const p of people) {
     const cert = existing.get(p.key);
     if (!cert) continue;
-    const next = { email: p.email, ...(line !== undefined && line !== null ? { line } : {}) };
+    // A winner not found in the registrations has no email of their own: keep the one an admin typed in.
+    const next = { email: p.email || cert.email, ...(line !== undefined && line !== null ? { line } : {}) };
     if (next.email !== cert.email || (next.line !== undefined && next.line !== cert.line)) {
       const [row] = await db.update(s.certificates).set(next).where(eq(s.certificates.id, cert.id)).returning();
       out.push(row);

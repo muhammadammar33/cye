@@ -13,7 +13,7 @@ export type CertRow = {
   line: string;
   detail: string;
   status: string;
-  cert: { name: string; line: string | null; token: string; emailedAt: string | null; viewedAt: string | null } | null;
+  cert: { name: string; email: string; line: string | null; token: string; emailedAt: string | null; viewedAt: string | null } | null;
 };
 
 const when = (iso: string) => new Intl.DateTimeFormat("en-PK", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Karachi" }).format(new Date(iso));
@@ -30,6 +30,10 @@ function EditRow({ row, source, kind, onDone }: { row: CertRow; source: string; 
       <label className="block text-xs font-semibold text-slate-600">
         Name on certificate
         <input name="name" defaultValue={row.cert?.name ?? row.name} required maxLength={120} className={inputClass} />
+      </label>
+      <label className="block text-xs font-semibold text-slate-600">
+        Email
+        <input name="email" type="email" defaultValue={row.cert?.email || row.email} maxLength={200} placeholder="Needed to send the certificate" className={inputClass} />
       </label>
       <label className="block text-xs font-semibold text-slate-600">
         Line under the name
@@ -145,13 +149,13 @@ export function CertificateTable({ rows, source, kind, kindLabel, unsent }: { ro
                     </td>
                     <td className="px-4 py-3">
                       <p className="font-semibold text-cye-ink">{name}</p>
-                      <p className="text-slate-500">{r.email}</p>
+                      {r.cert?.email || r.email ? <p className="text-slate-500">{r.cert?.email || r.email}</p> : <p className="text-xs font-semibold text-red-600">No email yet</p>}
                       {editing === r.key ? <EditRow row={r} source={source} kind={kind} onDone={() => setEditing(null)} /> : null}
                     </td>
                     <td className="px-4 py-3 text-slate-700">{line || <span className="text-slate-400">—</span>}</td>
                     <td className="px-4 py-3 text-xs text-slate-500">
                       {r.detail}
-                      <span className="mt-1 block font-semibold capitalize text-slate-600">{r.status.replace(/_/g, " ")}</span>
+                      <span className="mt-1 block font-semibold text-slate-600 first-letter:uppercase">{r.status.replace(/_/g, " ")}</span>
                     </td>
                     <td className="px-4 py-3 text-xs">
                       {r.cert?.emailedAt ? (
