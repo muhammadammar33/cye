@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, FileText, Gauge, Gavel, HandHeart, History, Inbox, ListChecks, LogOut, Mail, Mails, Megaphone, Monitor, PiggyBank, ScanLine, Settings, Ticket, TicketCheck, TicketPercent, Users } from "lucide-react";
+import { Award, ExternalLink, FileText, Gauge, Gavel, HandHeart, History, Inbox, ListChecks, LogOut, Mail, Mails, Megaphone, Monitor, PiggyBank, ScanLine, Settings, Ticket, TicketCheck, TicketPercent, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { logout } from "@/app/admin/actions";
@@ -21,6 +21,7 @@ const MAIN = [
   { href: "/admin/gate", label: "Gate scanner", icon: ScanLine },
   { href: "/admin/attendance", label: "Live attendance", icon: Monitor },
   { href: "/admin/volunteer-attendance", label: "Volunteer attendance", icon: HandHeart },
+  { href: "/admin/certificates", label: "Certificates", icon: Award },
 ];
 
 export function AdminNav({ content, name, newCount }: { content: { key: string; label: string }[]; name: string; newCount: number }) {

@@ -1,0 +1,173 @@
+/* Landscape A4 certificate. Every size is in cqw (1% of the certificate's width) so it scales as one picture. */
+.wrap {
+  container-type: inline-size;
+  width: 100%;
+}
+.sheet {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 297 / 210;
+  overflow: hidden;
+  background: #ffffff;
+  color: #1a1a1a;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.content {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 3.2cqw 9cqw 0;
+}
+.logo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.logo img {
+  width: 10.5cqw;
+  height: auto;
+}
+.tagline {
+  margin: 0.5cqw 0 0;
+  font-size: 0.82cqw;
+  font-weight: 500;
+  letter-spacing: 0.08cqw;
+  color: #1a1a1a;
+}
+.title {
+  display: block;
+  width: 64cqw;
+  height: auto;
+  margin: 2.4cqw 0 0;
+  font-family: inherit;
+  overflow: visible;
+}
+.subtitle {
+  margin: 0.6cqw 0 0;
+  font-size: 3.4cqw;
+  line-height: 1;
+  font-weight: 400;
+  letter-spacing: 0.42cqw;
+  color: #f05a2b;
+}
+.nameBlock {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 56cqw;
+}
+.name {
+  margin: 0;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #1b4694;
+  white-space: nowrap;
+}
+.line {
+  margin: 0.4cqw 0 0;
+  font-size: 1.45cqw;
+  font-weight: 600;
+  letter-spacing: 0.16cqw;
+  text-transform: uppercase;
+  color: #315fac;
+}
+.rule {
+  width: 56cqw;
+  height: 0.28cqw;
+  margin-top: 1cqw;
+  background: #1a1a1a;
+}
+.body {
+  margin: 1.4cqw 0 0;
+  max-width: 56cqw;
+  font-size: 1.75cqw;
+  line-height: 1.35;
+  font-weight: 400;
+}
+.body strong {
+  font-weight: 700;
+}
+.thanks {
+  margin: 0.6cqw 0 0;
+  font-size: 1.75cqw;
+  font-weight: 600;
+  color: #ef432c;
+}
+.footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  width: 100%;
+  margin: auto 0 4.4cqw;
+  padding: 0 2cqw;
+}
+.sign {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 17cqw;
+}
+.sign img {
+  width: 16cqw;
+  height: auto;
+  margin-bottom: -1.1cqw;
+}
+.signRule {
+  display: block;
+  width: 15cqw;
+  height: 0.12cqw;
+  background: #1a1a1a;
+}
+.signName {
+  margin-top: 0.9cqw;
+  font-size: 1.5cqw;
+  font-weight: 400;
+}
+.place {
+  display: flex;
+  align-items: stretch;
+  gap: 1.2cqw;
+  text-align: left;
+  line-height: 1.05;
+}
+.bar {
+  width: 0.14cqw;
+  background: #ef432c;
+}
+.date,
+.venue {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  color: #ef432c;
+}
+.date b,
+.venue b {
+  font-size: 2.2cqw;
+  font-weight: 800;
+}
+.date sup {
+  font-size: 1.2cqw;
+}
+.date span {
+  font-size: 2cqw;
+  font-weight: 400;
+}
+.venue span {
+  font-size: 1.6cqw;
+  font-weight: 700;
+}
+.nowrap {
+  white-space: nowrap;
+}
