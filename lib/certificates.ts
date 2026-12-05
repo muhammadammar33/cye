@@ -1,6 +1,6 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, like, notInArray, sql } from "drizzle-orm";
 import { MEMBERSHIP_ORGS, VOLUNTEER_TEAMS, volunteerTeam } from "@/data/event";
 import { TYPE_NAMES } from "@/lib/admin/labels";
 import { CERTIFICATE_KINDS, type CertificateKind } from "@/lib/certificateKinds";
@@ -20,7 +20,15 @@ type FormType = (typeof CERT_FORM_TYPES)[number];
  * Who a list of certificates is for: one competition, the volunteers (all teams or one), or one registration form.
  * Written as a URL parameter: "competition:Hackathon", "volunteer", "volunteer:media", "form:visitor".
  */
-export type CertSource = { kind: "competition"; competition: string } | { kind: "volunteer"; team: string } | { kind: "form"; type: FormType };
+export type CertSource =
+  | { kind: "competition"; competition: string }
+  | { kind: "volunteer"; team: string }
+  | { kind: "form"; type: FormType }
+  | { kind: "pass"; category: PassGroup };
+
+/** People with hand-issued passes (no registration form): the core event team and focal persons. */
+export const PASS_GROUPS = { team: "Core Team", focal: "Focal Persons" } as const;
+export type PassGroup = keyof typeof PASS_GROUPS;
 
 export function parseSource(raw: string): CertSource | null {
   const [head, ...rest] = raw.split(":");
@@ -28,17 +36,38 @@ export function parseSource(raw: string): CertSource | null {
   if (head === "competition" && tail) return { kind: "competition", competition: tail };
   if (head === "volunteer") return { kind: "volunteer", team: volunteerTeam(tail) ? tail : "" };
   if (head === "form" && (CERT_FORM_TYPES as readonly string[]).includes(tail)) return { kind: "form", type: tail as FormType };
+  if (head === "pass" && tail in PASS_GROUPS) return { kind: "pass", category: tail as PassGroup };
   return null;
 }
 export const sourceParam = (src: CertSource) =>
-  src.kind === "competition" ? `competition:${src.competition}` : src.kind === "volunteer" ? `volunteer${src.team ? `:${src.team}` : ""}` : `form:${src.type}`;
+  src.kind === "competition"
+    ? `competition:${src.competition}`
+    : src.kind === "volunteer"
+      ? `volunteer${src.team ? `:${src.team}` : ""}`
+      : src.kind === "pass"
+        ? `pass:${src.category}`
+        : `form:${src.type}`;
 export function sourceLabel(src: CertSource) {
   if (src.kind === "competition") return src.competition;
   if (src.kind === "volunteer") return src.team ? (volunteerTeam(src.team)?.name ?? "Volunteers") : "All volunteers";
+  if (src.kind === "pass") return PASS_GROUPS[src.category];
   return TYPE_NAMES[src.type];
 }
-/** Volunteers get Appreciation; everyone else Participation (switch to Achievement for winners). */
-export const defaultKind = (src: CertSource): CertificateKind => (src.kind === "volunteer" ? "appreciation" : "participation");
+/** Volunteers, the core team and focal persons get Appreciation; everyone else Participation (Achievement for winners). */
+export const defaultKind = (src: CertSource): CertificateKind => (src.kind === "volunteer" || src.kind === "pass" ? "appreciation" : "participation");
+
+/** Source keys of people an admin added by hand to a list, e.g. "manual:team:3f2a9c1d". */
+export const manualPrefix = (group: PassGroup) => `manual:${group}:`;
+
+/** The line under the name for a hand-issued pass: the team member's role, or "Focal Person · Robo War". */
+function passLine(group: PassGroup, detail: string | null) {
+  const d = (detail ?? "").trim();
+  if (group === "focal") {
+    const what = d.replace(/^focal person,?\s*/i, "").trim();
+    return what ? `Focal Person · ${what}` : "Focal Person";
+  }
+  return d || "Core Team";
+}
 
 /** One person who can receive a certificate. */
 export type Candidate = {
@@ -99,6 +128,28 @@ export async function candidatesFor(src: CertSource): Promise<Candidate[]> {
           status: RESULT[e.kind],
         };
       });
+  }
+  if (src.kind === "pass") {
+    const [passes, manual] = await Promise.all([
+      db
+        .select()
+        .from(s.passes)
+        .where(and(eq(s.passes.category, src.category), isNull(s.passes.revokedAt)))
+        .orderBy(asc(s.passes.name)),
+      db.select().from(s.certificates).where(like(s.certificates.sourceKey, `${manualPrefix(src.category)}%`)).orderBy(asc(s.certificates.name)),
+    ]);
+    const out = new Map<string, Candidate>();
+    for (const p of passes) {
+      const email = p.email.trim().toLowerCase();
+      const key = `pass:${src.category}:${email}:${p.name.trim().toLowerCase()}`;
+      if (out.has(key)) continue;
+      out.set(key, { key, name: p.name, email, line: passLine(src.category, p.detail), detail: [p.detail, p.code].filter(Boolean).join(" · "), status: p.checkedInAt ? "checked in" : "pass issued" });
+    }
+    for (const c of manual) {
+      if (out.has(c.sourceKey)) continue;
+      out.set(c.sourceKey, { key: c.sourceKey, name: c.name, email: c.email, line: c.line ?? "", detail: "Added by hand", status: "added" });
+    }
+    return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
   }
   if (src.kind === "competition") {
     const subs = await db
@@ -174,6 +225,24 @@ export async function formSourceCounts() {
     .where(and(inArray(s.submissions.type, [...CERT_FORM_TYPES]), ACTIVE))
     .groupBy(s.submissions.type);
   return Object.fromEntries(rows.map((r) => [r.type, r.n])) as Partial<Record<FormType, number>>;
+}
+
+export async function passSourceCounts() {
+  const db = requireDb();
+  const [passes, manual] = await Promise.all([
+    db
+      .select({ category: s.passes.category, n: sql<number>`count(distinct (lower(${s.passes.email}), lower(${s.passes.name})))::int` })
+      .from(s.passes)
+      .where(and(inArray(s.passes.category, Object.keys(PASS_GROUPS)), isNull(s.passes.revokedAt)))
+      .groupBy(s.passes.category),
+    db
+      .select({ group: sql<string>`split_part(${s.certificates.sourceKey}, ':', 2)`, n: sql<number>`count(distinct ${s.certificates.sourceKey})::int` })
+      .from(s.certificates)
+      .where(like(s.certificates.sourceKey, "manual:%"))
+      .groupBy(sql`split_part(${s.certificates.sourceKey}, ':', 2)`),
+  ]);
+  const count = (g: string) => (passes.find((r) => r.category === g)?.n ?? 0) + (manual.find((r) => r.group === g)?.n ?? 0);
+  return Object.fromEntries(Object.keys(PASS_GROUPS).map((g) => [g, count(g)])) as Record<PassGroup, number>;
 }
 
 export async function volunteerSourceCounts() {
