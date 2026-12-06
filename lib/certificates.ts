@@ -97,6 +97,8 @@ export type Candidate = {
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const ACTIVE = notInArray(s.submissions.status, ["rejected", "archived"]);
+/** Competition certificates go only to registrations whose payment an admin has confirmed. */
+const PAID = eq(s.submissions.paymentStatus, "Confirmed");
 
 function formLine(type: FormType, subject: string | null, data: Record<string, unknown>) {
   switch (type) {
@@ -179,7 +181,7 @@ export async function candidatesFor(src: CertSource): Promise<Candidate[]> {
     const subs = await db
       .select()
       .from(s.submissions)
-      .where(and(eq(s.submissions.type, "competition"), eq(s.submissions.subject, src.competition), ACTIVE))
+      .where(and(eq(s.submissions.type, "competition"), eq(s.submissions.subject, src.competition), ACTIVE, PAID))
       .orderBy(asc(s.submissions.id));
     const out: Candidate[] = [];
     for (const sub of subs) {
@@ -237,7 +239,7 @@ export async function competitionSources() {
   const rows = await requireDb()
     .select({ competition: s.submissions.subject, people: sql<number>`coalesce(sum(jsonb_array_length(case when jsonb_typeof(${s.submissions.data}->'members') = 'array' then ${s.submissions.data}->'members' else '[]'::jsonb end)), 0)::int` })
     .from(s.submissions)
-    .where(and(eq(s.submissions.type, "competition"), ACTIVE))
+    .where(and(eq(s.submissions.type, "competition"), ACTIVE, PAID))
     .groupBy(s.submissions.subject);
   return rows.filter((r) => r.competition).sort((a, b) => a.competition!.localeCompare(b.competition!)) as { competition: string; people: number }[];
 }
@@ -327,6 +329,40 @@ export async function certificateByToken(token: string) {
   if (!/^[0-9a-f]{32}$/.test(token)) return null;
   const [cert] = await requireDb().select().from(s.certificates).where(eq(s.certificates.token, token)).limit(1);
   return cert ?? null;
+}
+
+/**
+ * A competition participation certificate whose registration's payment is not confirmed (or was rejected or archived)
+ * is cancelled: its link stops working. It works again if the payment is later confirmed.
+ */
+export async function isCertificateCancelled(cert: Certificate) {
+  const id = cert.kind === "participation" ? /^sub:(\d+):/.exec(cert.sourceKey)?.[1] : undefined;
+  if (!id) return false;
+  const [sub] = await requireDb()
+    .select({ type: s.submissions.type, status: s.submissions.status, payment: s.submissions.paymentStatus })
+    .from(s.submissions)
+    .where(eq(s.submissions.id, Number(id)))
+    .limit(1);
+  if (!sub || sub.type !== "competition") return false;
+  return sub.payment !== "Confirmed" || sub.status === "rejected" || sub.status === "archived";
+}
+
+/** Competition certificates already emailed whose links are now cancelled (payment not confirmed). */
+export async function cancelledCompetitionCertificates(competition: string) {
+  const rows = await requireDb()
+    .select({ name: s.certificates.name, email: s.certificates.email, emailedAt: s.certificates.emailedAt, payment: s.submissions.paymentStatus, status: s.submissions.status })
+    .from(s.certificates)
+    .innerJoin(s.submissions, sql`${s.certificates.sourceKey} like 'sub:' || ${s.submissions.id} || ':%'`)
+    .where(
+      and(
+        eq(s.certificates.kind, "participation"),
+        eq(s.submissions.type, "competition"),
+        eq(s.submissions.subject, competition),
+        sql`(${s.submissions.paymentStatus} is distinct from 'Confirmed' or ${s.submissions.status} in ('rejected', 'archived'))`,
+      ),
+    )
+    .orderBy(asc(s.certificates.name));
+  return rows;
 }
 
 export async function markCertificateViewed(id: number) {
