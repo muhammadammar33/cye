@@ -35,6 +35,7 @@ const AI = /^ai challenge/i;
 const SPEED = /speed programming/i;
 const GRAPHIC = /graphic design/i;
 const ARTS = /^arts?$/i;
+const PARLIAMENT = /youth parliament/i;
 
 export const WINNERS: Winner[] = [
   w("Naat", NAAT, 1, ["Abdullah Shah"]),
@@ -90,6 +91,10 @@ export const WINNERS: Winner[] = [
   w("Urdu Calligraphy", ARTS, 2, ["Hayan"], { category: "Urdu Calligraphy" }),
   w("Urdu Calligraphy", ARTS, 3, ["Saman Zafar"], { category: "Urdu Calligraphy" }),
   w("Urdu Calligraphy", ARTS, 3, ["Sheikh Mudassir Ahmad", "Mudassir Ahmad"], { category: "Urdu Calligraphy" }),
+
+  w("Youth Parliament", PARLIAMENT, 1, ["Khushbakhat Fatima", "Khush Bakht Fatima"]),
+  w("Youth Parliament", PARLIAMENT, 2, ["Muhammad Suleman Javed", "Suleman Javed", "Sulaiman Javed"], { institution: /quaid|qau/i }),
+  w("Youth Parliament", PARLIAMENT, 3, ["Afera Zainab", "Afeera Zainab"]),
 
   w("Project Exhibition", /./, 1, ["Areeba Shahzad"], { team: "Probiotic", project: true }),
   w("Project Exhibition", /./, 2, ["Mohib Ahmed Malik"], { team: "Autovendi", project: true }),
