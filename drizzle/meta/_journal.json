@@ -169,6 +169,13 @@
       "when": 1796470999017,
       "tag": "0023_certificates",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796657545502,
+      "tag": "0024_volunteer_attendance_shared_email",
+      "breakpoints": true
     }
   ]
 }
