@@ -206,7 +206,10 @@ export const volunteerAttendance = pgTable(
     /** Team slug, e.g. "operations" (see VOLUNTEER_TEAMS). */
     team: text("team").notNull(),
     name: text("name").notNull(),
-    /** Stored in lower case. One entry per email per team: a second submission updates the first. */
+    /**
+     * Stored in lower case. A second submission with the same email and name for the same team updates the first; a
+     * different name with the same email (friends sharing one email) is kept as its own entry.
+     */
     email: text("email").notNull(),
     phone: text("phone").notNull(),
     /** "What did you do at the event?" */
@@ -215,7 +218,7 @@ export const volunteerAttendance = pgTable(
     ip: text("ip"),
     ...timestamps,
   },
-  (t) => [uniqueIndex("volunteer_attendance_team_email_idx").on(t.team, t.email)],
+  (t) => [index("volunteer_attendance_team_email_idx").on(t.team, t.email)],
 );
 
 /**
