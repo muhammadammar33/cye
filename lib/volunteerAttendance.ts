@@ -3,6 +3,7 @@ import { and, eq, notInArray } from "drizzle-orm";
 import { z } from "zod";
 import { requireDb, schema as s } from "@/lib/db";
 import { VOLUNTEER_TEAMS, volunteerTeam } from "@/data/event";
+import { matchLateVolunteers } from "@/lib/lateVolunteers";
 
 /** The attendance form's fields. */
 export const attendanceSchema = z.object({
@@ -141,7 +142,7 @@ export async function loadAttendance(filters: AttendanceFilters) {
     .filter((m) => hit(m.name, m.email, m.phone))
     .reverse();
   const missing = missingInTeam.filter((r) => hit(r.name, r.email, r.phone)).sort((a, b) => a.name.localeCompare(b.name));
-  return { rows, missing, counts, teamCounts, total: matched.length, registrations: regs.length };
+  return { rows, missing, counts, teamCounts, total: matched.length, registrations: regs.length, late: matchLateVolunteers(regs, matched) };
 }
 
 /** Finds a volunteer registration by its ID, email or phone, for linking an unmatched entry by hand. */
