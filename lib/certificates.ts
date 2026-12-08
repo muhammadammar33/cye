@@ -8,6 +8,7 @@ import { getSettings } from "@/lib/content";
 import { requireDb, schema as s } from "@/lib/db";
 import type { SubmissionType } from "@/lib/db/schema";
 import { certificateEmail, sendEmailBatch } from "@/lib/email";
+import { matchLateVolunteers } from "@/lib/lateVolunteers";
 import { matchAttendance, volunteerRegistrations } from "@/lib/volunteerAttendance";
 import { winnerCompetitions, winnerPeople } from "@/lib/winners";
 
@@ -128,23 +129,7 @@ function formLine(type: FormType, subject: string | null, data: Record<string, u
 /** Everyone in a source, one row per person (each competition team member separately). */
 export async function candidatesFor(src: CertSource): Promise<Candidate[]> {
   const db = requireDb();
-  if (src.kind === "volunteer") {
-    const [entries, regs] = await Promise.all([db.select().from(s.volunteerAttendance).orderBy(asc(s.volunteerAttendance.name)), volunteerRegistrations()]);
-    const RESULT = { matched: "Matched", other_team: "Matched · other team", unmatched: "Unmatched" };
-    return matchAttendance(entries, regs)
-      .filter((e) => !src.team || e.team === src.team)
-      .map((e) => {
-        const team = volunteerTeam(e.team);
-        return {
-          key: `vol:${e.id}`,
-          name: e.name,
-          email: e.email,
-          line: `Volunteer · ${team ? team.name.replace(/^Volunteer /, "") : e.team} Team`,
-          detail: team?.name ?? e.team,
-          status: RESULT[e.kind],
-        };
-      });
-  }
+  if (src.kind === "volunteer") return (await volunteerCandidates()).filter((c) => !src.team || c.team === src.team);
   if (src.kind === "winners") return winnerPeople(src.competition);
   if (src.kind === "pass") {
     const [passes, manual] = await Promise.all([
@@ -260,9 +245,57 @@ export async function passSourceCounts() {
 }
 
 export async function volunteerSourceCounts() {
-  const rows = await requireDb().select({ team: s.volunteerAttendance.team, n: sql<number>`count(*)::int` }).from(s.volunteerAttendance).groupBy(s.volunteerAttendance.team);
-  const counts = Object.fromEntries(rows.map((r) => [r.team, r.n])) as Record<string, number>;
-  return { total: rows.reduce((t, r) => t + r.n, 0), teams: VOLUNTEER_TEAMS.map((t) => ({ ...t, n: counts[t.slug] ?? 0 })) };
+  const all = await volunteerCandidates();
+  return { total: all.length, teams: VOLUNTEER_TEAMS.map((t) => ({ ...t, n: all.filter((c) => c.team === t.slug).length })) };
+}
+
+const volunteerLine = (slug: string | null, role?: string | null) => {
+  const team = slug ? volunteerTeam(slug) : null;
+  return team ? `Volunteer · ${team.name.replace(/^Volunteer /, "")} Team` : role ? `Volunteer · ${role}` : "Volunteer";
+};
+
+/**
+ * Everyone who gets a volunteer certificate: each attendance form entry, plus the late list (volunteers whose form
+ * was not saved) except those who have since filled the form. Registered late volunteers get their registration's
+ * email and team; the others are listed without an email, to be added with Edit.
+ */
+async function volunteerCandidates(): Promise<(Candidate & { team: string | null })[]> {
+  const [entries, regs] = await Promise.all([requireDb().select().from(s.volunteerAttendance).orderBy(asc(s.volunteerAttendance.name)), volunteerRegistrations()]);
+  const RESULT = { matched: "Matched", other_team: "Matched · other team", unmatched: "Unmatched" };
+  const attendance = matchAttendance(entries, regs);
+  const fromForms = attendance.map((e) => ({
+    key: `vol:${e.id}`,
+    name: e.name,
+    email: e.email,
+    line: volunteerLine(e.team),
+    detail: volunteerTeam(e.team)?.name ?? e.team,
+    status: RESULT[e.kind],
+    team: e.team as string | null,
+  }));
+  const late = matchLateVolunteers(regs, attendance)
+    .filter((p) => p.status !== "submitted")
+    .map((p) => {
+      const reg = p.registration;
+      const detail =
+        p.status === "registered"
+          ? `Late list · Reg. #${reg!.id} (${reg!.role ?? "no team"}), matched by ${p.via}`
+          : p.status === "check"
+            ? `Late list · possible: ${p.candidates
+                .slice(0, 4)
+                .map((c) => `${c.name} <${c.email}>`)
+                .join(", ")}`
+            : "Late list · not in volunteer registrations";
+      return {
+        key: p.key,
+        name: reg?.name.trim() || p.name,
+        email: reg?.email.trim().toLowerCase() || p.givenEmail,
+        line: volunteerLine(p.team, reg?.role),
+        detail,
+        status: p.status === "registered" ? "Registered" : p.status === "check" ? "Check the name, then add the email with Edit" : "Not registered: add the email with Edit",
+        team: p.team,
+      };
+    });
+  return [...fromForms, ...late].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** 128-bit random token in lowercase hex (public URLs are lowercased). */
