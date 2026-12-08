@@ -87,4 +87,6 @@ export const LATE_VOLUNTEERS: { name: string; email?: string }[] = [
   { name: "Aneela Khalil" },
   { name: "Hafsa Nadeem" },
   { name: "Sadia Qureshi" },
+  { name: "Husna Zia", email: "husnazia22@gmail.com" },
+  { name: "Himna Saeed", email: "hamna1saeed@gmail.com" },
 ];
