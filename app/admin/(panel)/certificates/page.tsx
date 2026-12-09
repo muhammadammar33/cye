@@ -16,10 +16,12 @@ import {
   passSourceCounts,
   parseSource,
   sourceLabel,
+  cancelledCompetitionCertificates,
   sourceParam,
   volunteerSourceCounts,
 } from "@/lib/certificates";
 import { cn } from "@/lib/cn";
+import { winnerCompetitions } from "@/lib/winners";
 
 /** Certificates: pick a list (a competition, the volunteers or a registration form), then preview, edit and email. */
 export default async function CertificatesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -31,6 +33,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
   const sent = one(params.sent);
 
   const [competitions, forms, volunteers, passGroups] = await Promise.all([competitionSources(), formSourceCounts(), volunteerSourceCounts(), passSourceCounts()]);
+  const cancelled = src?.kind === "competition" ? await cancelledCompetitionCertificates(src.competition) : [];
 
   const link = (over: Record<string, string>) => {
     const sp = new URLSearchParams({ ...(src && { source: sourceParam(src) }), ...(kind && { kind }), ...(q && { q }), ...(sent && { sent }), ...over });
@@ -53,7 +56,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
       const c = issued.get(p.key);
       return {
         ...p,
-        cert: c ? { name: c.name, line: c.line, token: c.token, emailedAt: c.emailedAt?.toISOString() ?? null, viewedAt: c.viewedAt?.toISOString() ?? null } : null,
+        cert: c ? { name: c.name, email: c.email, line: c.line, token: c.token, emailedAt: c.emailedAt?.toISOString() ?? null, viewedAt: c.viewedAt?.toISOString() ?? null } : null,
       };
     });
     total = all.length;
@@ -74,7 +77,20 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
 
       <section className="mb-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div>
-          <p className="mb-2 text-xs font-bold uppercase tracking-widest text-slate-500">Competitions</p>
+          <p className="mb-2 text-xs font-bold uppercase tracking-widest text-slate-500">Winners (Certificates of Achievement)</p>
+          <div className="flex flex-wrap gap-2">
+            <a href={link({ source: "winners", kind: "", q: "", sent: "" })} className={chip(current === "winners")}>
+              All winners
+            </a>
+            {winnerCompetitions().map((c) => (
+              <a key={c.slug} href={link({ source: `winners:${c.slug}`, kind: "", q: "", sent: "" })} className={chip(current === `winners:${c.slug}`)}>
+                {c.name}
+              </a>
+            ))}
+          </div>
+        </div>
+        <div>
+          <p className="mb-2 text-xs font-bold uppercase tracking-widest text-slate-500">Competitions (payment verified)</p>
           <div className="flex flex-wrap gap-2">
             {competitions.map((c) => (
               <a key={c.competition} href={link({ source: `competition:${c.competition}`, kind: "", q: "", sent: "" })} className={chip(current === `competition:${c.competition}`)}>
@@ -121,12 +137,28 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
 
       {src ? (
         <>
+          {cancelled.length ? (
+            <details className="mb-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
+              <summary className="cursor-pointer font-semibold">
+                {cancelled.length} certificate {cancelled.length === 1 ? "link" : "links"} cancelled: payment not verified
+              </summary>
+              <p className="mt-2 text-xs text-red-800">These links now show &quot;no longer valid&quot;. A link works again if that team&apos;s payment is set to Confirmed.</p>
+              <ul className="mt-2 space-y-1">
+                {cancelled.map((c) => (
+                  <li key={`${c.email}-${c.name}`}>
+                    <b>{c.name}</b> · {c.email} · {c.emailedAt ? "was emailed" : "not emailed"} · Payment: {c.payment ?? "not checked"}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
           <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <h2 className="font-heading text-xl font-black text-cye-blue">{sourceLabel(src)}</h2>
               <p className="text-sm text-slate-500">
                 {total} {total === 1 ? "person" : "people"} · {sentCount} sent · {viewed} opened
               </p>
+              {src.kind === "competition" ? <p className="text-xs text-slate-500">Only teams whose payment is verified (Payment: Confirmed) are listed.</p> : null}
             </div>
             <div className="flex flex-wrap items-center gap-1 rounded-2xl bg-slate-200/60 p-1">
               {CERTIFICATE_KIND_KEYS.map((k) => (

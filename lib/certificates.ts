@@ -1,14 +1,16 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { and, asc, eq, inArray, isNull, like, notInArray, sql } from "drizzle-orm";
-import { MEMBERSHIP_ORGS, VOLUNTEER_TEAMS, volunteerTeam } from "@/data/event";
+import { FOCAL_PERSONS, MEMBERSHIP_ORGS, VOLUNTEER_TEAMS, volunteerTeam } from "@/data/event";
 import { TYPE_NAMES } from "@/lib/admin/labels";
 import { CERTIFICATE_KINDS, type CertificateKind } from "@/lib/certificateKinds";
 import { getSettings } from "@/lib/content";
 import { requireDb, schema as s } from "@/lib/db";
 import type { SubmissionType } from "@/lib/db/schema";
 import { certificateEmail, sendEmailBatch } from "@/lib/email";
+import { matchLateVolunteers } from "@/lib/lateVolunteers";
 import { matchAttendance, volunteerRegistrations } from "@/lib/volunteerAttendance";
+import { winnerCompetitions, winnerPeople } from "@/lib/winners";
 
 export type Certificate = typeof s.certificates.$inferSelect;
 
@@ -24,7 +26,8 @@ export type CertSource =
   | { kind: "competition"; competition: string }
   | { kind: "volunteer"; team: string }
   | { kind: "form"; type: FormType }
-  | { kind: "pass"; category: PassGroup };
+  | { kind: "pass"; category: PassGroup }
+  | { kind: "winners"; competition: string };
 
 /** People with hand-issued passes (no registration form): the core event team and focal persons. */
 export const PASS_GROUPS = { team: "Core Team", focal: "Focal Persons" } as const;
@@ -37,6 +40,7 @@ export function parseSource(raw: string): CertSource | null {
   if (head === "volunteer") return { kind: "volunteer", team: volunteerTeam(tail) ? tail : "" };
   if (head === "form" && (CERT_FORM_TYPES as readonly string[]).includes(tail)) return { kind: "form", type: tail as FormType };
   if (head === "pass" && tail in PASS_GROUPS) return { kind: "pass", category: tail as PassGroup };
+  if (head === "winners") return { kind: "winners", competition: winnerCompetitions().some((c) => c.slug === tail) ? tail : "" };
   return null;
 }
 export const sourceParam = (src: CertSource) =>
@@ -46,15 +50,26 @@ export const sourceParam = (src: CertSource) =>
       ? `volunteer${src.team ? `:${src.team}` : ""}`
       : src.kind === "pass"
         ? `pass:${src.category}`
-        : `form:${src.type}`;
+        : src.kind === "winners"
+          ? `winners${src.competition ? `:${src.competition}` : ""}`
+          : `form:${src.type}`;
 export function sourceLabel(src: CertSource) {
   if (src.kind === "competition") return src.competition;
   if (src.kind === "volunteer") return src.team ? (volunteerTeam(src.team)?.name ?? "Volunteers") : "All volunteers";
   if (src.kind === "pass") return PASS_GROUPS[src.category];
+  if (src.kind === "winners") return src.competition ? `Winners · ${winnerCompetitions().find((c) => c.slug === src.competition)?.name}` : "All winners";
   return TYPE_NAMES[src.type];
 }
 /** Volunteers, the core team and focal persons get Appreciation; everyone else Participation (Achievement for winners). */
-export const defaultKind = (src: CertSource): CertificateKind => (src.kind === "volunteer" || src.kind === "pass" ? "appreciation" : "participation");
+export const defaultKind = (src: CertSource): CertificateKind =>
+  src.kind === "winners" ? "achievement" : src.kind === "volunteer" || src.kind === "pass" ? "appreciation" : "participation";
+
+/** Focal persons from the website who get a certificate even without a Focal Person pass. */
+const CERT_FOCAL_PERSONS = [
+  { key: "project-exhibition", what: "Project Exhibition", name: FOCAL_PERSONS.projectExhibition.name },
+  { key: "lawyers-conference", what: "Lawyers Conference", name: FOCAL_PERSONS.lawyersConference.name },
+  { key: "medical-conference", what: "Medical Conference", name: FOCAL_PERSONS.medicalColleges.name },
+];
 
 /** Source keys of people an admin added by hand to a list, e.g. "manual:team:3f2a9c1d". */
 export const manualPrefix = (group: PassGroup) => `manual:${group}:`;
@@ -83,6 +98,8 @@ export type Candidate = {
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const ACTIVE = notInArray(s.submissions.status, ["rejected", "archived"]);
+/** Competition certificates go only to registrations whose payment an admin has confirmed. */
+const PAID = eq(s.submissions.paymentStatus, "Confirmed");
 
 function formLine(type: FormType, subject: string | null, data: Record<string, unknown>) {
   switch (type) {
@@ -112,23 +129,8 @@ function formLine(type: FormType, subject: string | null, data: Record<string, u
 /** Everyone in a source, one row per person (each competition team member separately). */
 export async function candidatesFor(src: CertSource): Promise<Candidate[]> {
   const db = requireDb();
-  if (src.kind === "volunteer") {
-    const [entries, regs] = await Promise.all([db.select().from(s.volunteerAttendance).orderBy(asc(s.volunteerAttendance.name)), volunteerRegistrations()]);
-    const RESULT = { matched: "Matched", other_team: "Matched · other team", unmatched: "Unmatched" };
-    return matchAttendance(entries, regs)
-      .filter((e) => !src.team || e.team === src.team)
-      .map((e) => {
-        const team = volunteerTeam(e.team);
-        return {
-          key: `vol:${e.id}`,
-          name: e.name,
-          email: e.email,
-          line: `Volunteer · ${team ? team.name.replace(/^Volunteer /, "") : e.team} Team`,
-          detail: team?.name ?? e.team,
-          status: RESULT[e.kind],
-        };
-      });
-  }
+  if (src.kind === "volunteer") return (await volunteerCandidates()).filter((c) => !src.team || c.team === src.team);
+  if (src.kind === "winners") return winnerPeople(src.competition);
   if (src.kind === "pass") {
     const [passes, manual] = await Promise.all([
       db
@@ -149,13 +151,22 @@ export async function candidatesFor(src: CertSource): Promise<Candidate[]> {
       if (out.has(c.sourceKey)) continue;
       out.set(c.sourceKey, { key: c.sourceKey, name: c.name, email: c.email, line: c.line ?? "", detail: "Added by hand", status: "added" });
     }
+    if (src.category === "focal") {
+      // Focal persons named on the website, listed even without a pass (their email is added with Edit).
+      const names = new Set([...out.values()].map((c) => c.name.trim().toLowerCase()));
+      for (const f of CERT_FOCAL_PERSONS) {
+        if (names.has(f.name.toLowerCase())) continue;
+        const key = `focal:site:${f.key}`;
+        out.set(key, { key, name: f.name, email: "", line: `Focal Person · ${f.what}`, detail: `Focal person, ${f.what}`, status: "No pass (add the email with Edit)" });
+      }
+    }
     return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
   }
   if (src.kind === "competition") {
     const subs = await db
       .select()
       .from(s.submissions)
-      .where(and(eq(s.submissions.type, "competition"), eq(s.submissions.subject, src.competition), ACTIVE))
+      .where(and(eq(s.submissions.type, "competition"), eq(s.submissions.subject, src.competition), ACTIVE, PAID))
       .orderBy(asc(s.submissions.id));
     const out: Candidate[] = [];
     for (const sub of subs) {
@@ -213,7 +224,7 @@ export async function competitionSources() {
   const rows = await requireDb()
     .select({ competition: s.submissions.subject, people: sql<number>`coalesce(sum(jsonb_array_length(case when jsonb_typeof(${s.submissions.data}->'members') = 'array' then ${s.submissions.data}->'members' else '[]'::jsonb end)), 0)::int` })
     .from(s.submissions)
-    .where(and(eq(s.submissions.type, "competition"), ACTIVE))
+    .where(and(eq(s.submissions.type, "competition"), ACTIVE, PAID))
     .groupBy(s.submissions.subject);
   return rows.filter((r) => r.competition).sort((a, b) => a.competition!.localeCompare(b.competition!)) as { competition: string; people: number }[];
 }
@@ -228,27 +239,63 @@ export async function formSourceCounts() {
 }
 
 export async function passSourceCounts() {
-  const db = requireDb();
-  const [passes, manual] = await Promise.all([
-    db
-      .select({ category: s.passes.category, n: sql<number>`count(distinct (lower(${s.passes.email}), lower(${s.passes.name})))::int` })
-      .from(s.passes)
-      .where(and(inArray(s.passes.category, Object.keys(PASS_GROUPS)), isNull(s.passes.revokedAt)))
-      .groupBy(s.passes.category),
-    db
-      .select({ group: sql<string>`split_part(${s.certificates.sourceKey}, ':', 2)`, n: sql<number>`count(distinct ${s.certificates.sourceKey})::int` })
-      .from(s.certificates)
-      .where(like(s.certificates.sourceKey, "manual:%"))
-      .groupBy(sql`split_part(${s.certificates.sourceKey}, ':', 2)`),
-  ]);
-  const count = (g: string) => (passes.find((r) => r.category === g)?.n ?? 0) + (manual.find((r) => r.group === g)?.n ?? 0);
-  return Object.fromEntries(Object.keys(PASS_GROUPS).map((g) => [g, count(g)])) as Record<PassGroup, number>;
+  const groups = Object.keys(PASS_GROUPS) as PassGroup[];
+  const counts = await Promise.all(groups.map(async (g) => (await candidatesFor({ kind: "pass", category: g })).length));
+  return Object.fromEntries(groups.map((g, i) => [g, counts[i]])) as Record<PassGroup, number>;
 }
 
 export async function volunteerSourceCounts() {
-  const rows = await requireDb().select({ team: s.volunteerAttendance.team, n: sql<number>`count(*)::int` }).from(s.volunteerAttendance).groupBy(s.volunteerAttendance.team);
-  const counts = Object.fromEntries(rows.map((r) => [r.team, r.n])) as Record<string, number>;
-  return { total: rows.reduce((t, r) => t + r.n, 0), teams: VOLUNTEER_TEAMS.map((t) => ({ ...t, n: counts[t.slug] ?? 0 })) };
+  const all = await volunteerCandidates();
+  return { total: all.length, teams: VOLUNTEER_TEAMS.map((t) => ({ ...t, n: all.filter((c) => c.team === t.slug).length })) };
+}
+
+const volunteerLine = (slug: string | null, role?: string | null) => {
+  const team = slug ? volunteerTeam(slug) : null;
+  return team ? `Volunteer · ${team.name.replace(/^Volunteer /, "")} Team` : role ? `Volunteer · ${role}` : "Volunteer";
+};
+
+/**
+ * Everyone who gets a volunteer certificate: each attendance form entry, plus the late list (volunteers whose form
+ * was not saved) except those who have since filled the form. Registered late volunteers get their registration's
+ * email and team; the others are listed without an email, to be added with Edit.
+ */
+async function volunteerCandidates(): Promise<(Candidate & { team: string | null })[]> {
+  const [entries, regs] = await Promise.all([requireDb().select().from(s.volunteerAttendance).orderBy(asc(s.volunteerAttendance.name)), volunteerRegistrations()]);
+  const RESULT = { matched: "Matched", other_team: "Matched · other team", unmatched: "Unmatched" };
+  const attendance = matchAttendance(entries, regs);
+  const fromForms = attendance.map((e) => ({
+    key: `vol:${e.id}`,
+    name: e.name,
+    email: e.email,
+    line: volunteerLine(e.team),
+    detail: volunteerTeam(e.team)?.name ?? e.team,
+    status: RESULT[e.kind],
+    team: e.team as string | null,
+  }));
+  const late = matchLateVolunteers(regs, attendance)
+    .filter((p) => p.status !== "submitted")
+    .map((p) => {
+      const reg = p.registration;
+      const detail =
+        p.status === "registered"
+          ? `Late list · Reg. #${reg!.id} (${reg!.role ?? "no team"}), matched by ${p.via}`
+          : p.status === "check"
+            ? `Late list · possible: ${p.candidates
+                .slice(0, 4)
+                .map((c) => `${c.name} <${c.email}>`)
+                .join(", ")}`
+            : "Late list · not in volunteer registrations";
+      return {
+        key: p.key,
+        name: reg?.name.trim() || p.name,
+        email: reg?.email.trim().toLowerCase() || p.givenEmail,
+        line: volunteerLine(p.team, reg?.role),
+        detail,
+        status: p.status === "registered" ? "Registered" : p.status === "check" ? "Check the name, then add the email with Edit" : "Not registered: add the email with Edit",
+        team: p.team,
+      };
+    });
+  return [...fromForms, ...late].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** 128-bit random token in lowercase hex (public URLs are lowercased). */
@@ -275,7 +322,8 @@ export async function issueCertificates(people: Candidate[], kind: CertificateKi
   for (const p of people) {
     const cert = existing.get(p.key);
     if (!cert) continue;
-    const next = { email: p.email, ...(line !== undefined && line !== null ? { line } : {}) };
+    // A winner not found in the registrations has no email of their own: keep the one an admin typed in.
+    const next = { email: p.email || cert.email, ...(line !== undefined && line !== null ? { line } : {}) };
     if (next.email !== cert.email || (next.line !== undefined && next.line !== cert.line)) {
       const [row] = await db.update(s.certificates).set(next).where(eq(s.certificates.id, cert.id)).returning();
       out.push(row);
@@ -314,6 +362,40 @@ export async function certificateByToken(token: string) {
   if (!/^[0-9a-f]{32}$/.test(token)) return null;
   const [cert] = await requireDb().select().from(s.certificates).where(eq(s.certificates.token, token)).limit(1);
   return cert ?? null;
+}
+
+/**
+ * A competition participation certificate whose registration's payment is not confirmed (or was rejected or archived)
+ * is cancelled: its link stops working. It works again if the payment is later confirmed.
+ */
+export async function isCertificateCancelled(cert: Certificate) {
+  const id = cert.kind === "participation" ? /^sub:(\d+):/.exec(cert.sourceKey)?.[1] : undefined;
+  if (!id) return false;
+  const [sub] = await requireDb()
+    .select({ type: s.submissions.type, status: s.submissions.status, payment: s.submissions.paymentStatus })
+    .from(s.submissions)
+    .where(eq(s.submissions.id, Number(id)))
+    .limit(1);
+  if (!sub || sub.type !== "competition") return false;
+  return sub.payment !== "Confirmed" || sub.status === "rejected" || sub.status === "archived";
+}
+
+/** Competition certificates already emailed whose links are now cancelled (payment not confirmed). */
+export async function cancelledCompetitionCertificates(competition: string) {
+  const rows = await requireDb()
+    .select({ name: s.certificates.name, email: s.certificates.email, emailedAt: s.certificates.emailedAt, payment: s.submissions.paymentStatus, status: s.submissions.status })
+    .from(s.certificates)
+    .innerJoin(s.submissions, sql`${s.certificates.sourceKey} like 'sub:' || ${s.submissions.id} || ':%'`)
+    .where(
+      and(
+        eq(s.certificates.kind, "participation"),
+        eq(s.submissions.type, "competition"),
+        eq(s.submissions.subject, competition),
+        sql`(${s.submissions.paymentStatus} is distinct from 'Confirmed' or ${s.submissions.status} in ('rejected', 'archived'))`,
+      ),
+    )
+    .orderBy(asc(s.certificates.name));
+  return rows;
 }
 
 export async function markCertificateViewed(id: number) {

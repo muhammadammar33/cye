@@ -57,4 +57,5 @@ export const PROUD_PARTNERS: Sponsor[] = [
   { name: "Cheezious", logo: "/sponsors/cheezious.png" },
   { name: "OD Donuts", logo: "/sponsors/od-donuts.jpeg" },
   { name: "Reef Studio", logo: "/sponsors/reef-studio.png" },
+  { name: "Explore AJK", logo: "/sponsors/explore-ajk.png" },
 ];

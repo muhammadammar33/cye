@@ -5,6 +5,7 @@ import { formatDate, PageHeader, StatusBadge } from "@/components/admin/StatusBa
 import { ConfirmForm, inputClass } from "@/components/admin/ui";
 import { VOLUNTEER_TEAMS } from "@/data/event";
 import { getSettings } from "@/lib/content";
+import { LATE_STATUS_LABELS, type LateStatus } from "@/lib/lateVolunteers";
 import type { SubmissionStatus } from "@/lib/db/schema";
 import { cn } from "@/lib/cn";
 import { ATTENDANCE_VIEWS, loadAttendance, parseAttendanceFilters, teamNameForRole, VIEW_LABELS, type MatchedEntry } from "@/lib/volunteerAttendance";
@@ -18,7 +19,7 @@ const KIND_BADGE: Record<MatchedEntry["kind"], { label: string; className: strin
 /** Post-event volunteer attendance forms, matched against volunteer registrations (for certificates). */
 export default async function VolunteerAttendanceAdminPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const filters = parseAttendanceFilters(await searchParams);
-  const [{ rows, missing, counts, teamCounts, total, registrations }, settings] = await Promise.all([loadAttendance(filters), getSettings()]);
+  const [{ rows, missing, counts, teamCounts, total, registrations, late }, settings] = await Promise.all([loadAttendance(filters), getSettings()]);
   const open = settings.registration_open.volunteer_attendance;
 
   const link = (over: Partial<Record<"team" | "view" | "q", string>>) => {
@@ -65,6 +66,47 @@ export default async function VolunteerAttendanceAdminPage({ searchParams }: { s
           </button>
         </ConfirmForm>
       </section>
+
+      <details className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <summary className="cursor-pointer text-sm font-bold text-cye-ink">
+          Late list: {late.length} volunteers whose form was not saved{" "}
+          <span className="font-normal text-slate-500">
+            ({(["registered", "check", "not_registered", "submitted"] as LateStatus[]).map((st) => `${late.filter((p) => p.status === st).length} ${LATE_STATUS_LABELS[st].toLowerCase()}`).join(" · ")})
+          </span>
+        </summary>
+        <p className="mt-2 text-xs text-slate-500">
+          Matched to the volunteer registration form by the email given, else by full name. Everyone except &quot;Has now filled the form&quot; is in Certificates &gt; Volunteers; add a missing email there with Edit.
+        </p>
+        {(["registered", "check", "not_registered", "submitted"] as LateStatus[]).map((st) => {
+          const list = late.filter((p) => p.status === st);
+          if (!list.length) return null;
+          return (
+            <div key={st} className="mt-4">
+              <p className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-500">
+                {LATE_STATUS_LABELS[st]} ({list.length})
+              </p>
+              <ul className="divide-y divide-slate-100 text-sm">
+                {list.map((p) => (
+                  <li key={p.key} className="py-1.5">
+                    <b className="text-cye-ink">{p.name}</b>
+                    {p.givenEmail ? <span className="text-slate-500"> · {p.givenEmail}</span> : null}
+                    {p.registration ? (
+                      <span className="text-slate-600">
+                        {" "}→ Reg. #{p.registration.id}: {p.registration.name} · {p.registration.email} · {teamNameForRole(p.registration.role) || "no team"} (by {p.via})
+                      </span>
+                    ) : null}
+                    {p.candidates.length ? (
+                      <span className="block text-xs text-amber-800">
+                        Possible: {p.candidates.slice(0, 6).map((c) => `#${c.id} ${c.name} <${c.email}> (${teamNameForRole(c.role) || "no team"})`).join(" · ")}
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+      </details>
 
       <div className="mb-3 flex flex-wrap gap-2">
         <a href={link({ team: "" })} className={tab(!filters.team)}>
