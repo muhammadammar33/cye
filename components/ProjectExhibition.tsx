@@ -1,5 +1,4 @@
-import { Trophy } from "lucide-react";
-import { FOCAL_PERSONS, GENDERS, PROJECT_EXHIBITION_PRIZES, VERTICALS } from "@/data/event";
+import { FOCAL_PERSONS, GENDERS, VERTICALS } from "@/data/event";
 import { FocalPerson } from "@/components/ui/FocalPerson";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { ClosedNotice } from "@/components/ui/ClosedNotice";
@@ -22,21 +21,6 @@ export async function ProjectExhibition() {
             title="Project Exhibition"
             description="Present the project you have been building (engineering, research, design, or social innovation) to judges, industry leaders, and 40,000+ visitors."
           />
-        </FadeIn>
-
-        <FadeIn delay={0.05} className="mx-auto mt-10 max-w-2xl rounded-3xl border border-cye-orange/25 bg-cye-orange/5 p-6 sm:p-7">
-          <p className="flex items-center justify-center gap-2 font-heading text-sm font-bold uppercase tracking-wider text-cye-orange">
-            <Trophy className="h-4 w-4" aria-hidden />
-            Prize money
-          </p>
-          <div className="mx-auto mt-4 grid max-w-md grid-cols-3 gap-2.5">
-            {PROJECT_EXHIBITION_PRIZES.map((prize, i) => (
-              <div key={prize} className="rounded-2xl bg-white px-2 py-3 text-center shadow-card">
-                <span className="block text-[10px] font-bold uppercase tracking-wide text-cye-ink/45">{["1st", "2nd", "3rd"][i]}</span>
-                <span className="mt-0.5 block font-heading text-lg font-extrabold leading-snug text-cye-blue">{prize.replace(/^PKR\s*/, "")}</span>
-              </div>
-            ))}
-          </div>
         </FadeIn>
 
         <FadeIn delay={0.1} className="mx-auto mt-12 max-w-2xl rounded-3xl border border-white/80 bg-white p-6 shadow-card sm:p-8">
