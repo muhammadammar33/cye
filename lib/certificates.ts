@@ -224,14 +224,14 @@ export async function candidatesFor(src: CertSource): Promise<Candidate[]> {
         });
       }
     }
-    return [...out, ...lateParticipantCandidates(src.competition)];
+    return [...out, ...lateParticipantCandidates({ competition: src.competition })];
   }
   const subs = await db
     .select()
     .from(s.submissions)
     .where(and(eq(s.submissions.type, src.type), ACTIVE))
     .orderBy(asc(s.submissions.name));
-  return subs.map((sub) => ({
+  const fromForms: Candidate[] = subs.map((sub) => ({
     key: `sub:${sub.id}:${sub.email.trim().toLowerCase()}`,
     name: sub.name,
     email: sub.email.trim().toLowerCase(),
@@ -240,6 +240,7 @@ export async function candidatesFor(src: CertSource): Promise<Candidate[]> {
     institution: sub.institution,
     status: sub.status,
   }));
+  return [...fromForms, ...lateParticipantCandidates({ form: src.type })];
 }
 
 const lateSlug = (v: string) =>
@@ -248,13 +249,15 @@ const lateSlug = (v: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
-/** The late list (data/lateParticipants.ts) for one competition, as certificate candidates. */
-function lateParticipantCandidates(competition: string): Candidate[] {
-  return LATE_PARTICIPANTS.filter((p) => p.competition === competition).map((p) => ({
-    key: `late:comp:${lateSlug(competition)}:${lateSlug(p.name)}`,
+/** The late list (data/lateParticipants.ts) for one competition or form, as certificate candidates. */
+function lateParticipantCandidates(where: { competition: string } | { form: FormType }): Candidate[] {
+  const isComp = "competition" in where;
+  const list = isComp ? where.competition : where.form;
+  return LATE_PARTICIPANTS.filter((p) => (isComp ? p.competition === where.competition : p.form === where.form)).map((p) => ({
+    key: `late:${isComp ? "comp" : "form"}:${lateSlug(list)}:${lateSlug(p.name)}`,
     name: p.name,
     email: (p.email ?? "").trim().toLowerCase(),
-    line: competition,
+    line: p.line ?? (isComp ? where.competition : formLine(where.form, null, {})),
     detail: ["Late list", p.institution, p.detail].filter(Boolean).join(" · "),
     institution: p.institution ?? null,
     status: p.email ? "Late list" : "Late list: add the email with Edit",
@@ -279,7 +282,7 @@ export async function competitionSources() {
     .where(and(eq(s.submissions.type, "competition"), ACTIVE, PAID))
     .groupBy(s.submissions.subject);
   const counts = new Map(rows.filter((r) => r.competition).map((r) => [r.competition!, r.people]));
-  for (const p of LATE_PARTICIPANTS) counts.set(p.competition, (counts.get(p.competition) ?? 0) + 1);
+  for (const p of LATE_PARTICIPANTS) if (p.competition) counts.set(p.competition, (counts.get(p.competition) ?? 0) + 1);
   return [...counts.entries()].map(([competition, people]) => ({ competition, people })).sort((a, b) => a.competition.localeCompare(b.competition));
 }
 
@@ -289,7 +292,9 @@ export async function formSourceCounts() {
     .from(s.submissions)
     .where(and(inArray(s.submissions.type, [...CERT_FORM_TYPES]), ACTIVE))
     .groupBy(s.submissions.type);
-  return Object.fromEntries(rows.map((r) => [r.type, r.n])) as Partial<Record<FormType, number>>;
+  const counts = Object.fromEntries(rows.map((r) => [r.type, r.n])) as Partial<Record<FormType, number>>;
+  for (const p of LATE_PARTICIPANTS) if (p.form) counts[p.form] = (counts[p.form] ?? 0) + 1;
+  return counts;
 }
 
 export async function passSourceCounts() {
