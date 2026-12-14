@@ -268,7 +268,7 @@ async function volunteerCandidates(): Promise<(Candidate & { team: string | null
     name: e.name,
     email: e.email,
     line: volunteerLine(e.team),
-    detail: volunteerTeam(e.team)?.name ?? e.team,
+    detail: [volunteerTeam(e.team)?.name ?? e.team, e.registration?.institution].filter(Boolean).join(" · "),
     status: RESULT[e.kind],
     team: e.team as string | null,
   }));
@@ -278,7 +278,7 @@ async function volunteerCandidates(): Promise<(Candidate & { team: string | null
       const reg = p.registration;
       const detail =
         p.status === "registered"
-          ? `Late list · Reg. #${reg!.id} (${reg!.role ?? "no team"}), matched by ${p.via}`
+          ? `Late list · Reg. #${reg!.id} (${reg!.role ?? "no team"}), matched by ${p.via}${reg!.institution ? ` · ${reg!.institution}` : ""}`
           : p.status === "check"
             ? `Late list · possible: ${p.candidates
                 .slice(0, 4)
@@ -400,4 +400,12 @@ export async function cancelledCompetitionCertificates(competition: string) {
 
 export async function markCertificateViewed(id: number) {
   await requireDb().update(s.certificates).set({ viewedAt: new Date() }).where(and(eq(s.certificates.id, id), sql`${s.certificates.viewedAt} is null`));
+}
+
+/** Search text for a certificate row: "comsats" also finds rows that only say "CUI" (COMSATS University Islamabad). */
+export function certificateSearchMatches(q: string, values: string[]) {
+  if (!q) return true;
+  const text = values.join(" ").toLowerCase();
+  if (text.includes(q)) return true;
+  return q === "comsats" && /\bcui\b/.test(text);
 }
