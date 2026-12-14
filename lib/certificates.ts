@@ -268,7 +268,7 @@ async function volunteerCandidates(): Promise<(Candidate & { team: string | null
     name: e.name,
     email: e.email,
     line: volunteerLine(e.team),
-    detail: volunteerTeam(e.team)?.name ?? e.team,
+    detail: [volunteerTeam(e.team)?.name ?? e.team, e.registration?.institution].filter(Boolean).join(" · "),
     status: RESULT[e.kind],
     team: e.team as string | null,
   }));
@@ -278,7 +278,7 @@ async function volunteerCandidates(): Promise<(Candidate & { team: string | null
       const reg = p.registration;
       const detail =
         p.status === "registered"
-          ? `Late list · Reg. #${reg!.id} (${reg!.role ?? "no team"}), matched by ${p.via}`
+          ? `Late list · Reg. #${reg!.id} (${reg!.role ?? "no team"}), matched by ${p.via}${reg!.institution ? ` · ${reg!.institution}` : ""}`
           : p.status === "check"
             ? `Late list · possible: ${p.candidates
                 .slice(0, 4)

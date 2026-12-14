@@ -1,4 +1,4 @@
-import { Award } from "lucide-react";
+import { Award, Download } from "lucide-react";
 import { AddCertificatePerson } from "@/components/admin/AddCertificatePerson";
 import { CertificateTable, type CertRow } from "@/components/admin/CertificateTable";
 import { PageHeader } from "@/components/admin/StatusBadge";
@@ -184,11 +184,19 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
               <input type="hidden" name="source" value={current} />
               <input type="hidden" name="kind" value={kind} />
               {sent ? <input type="hidden" name="sent" value={sent} /> : null}
-              <input name="q" defaultValue={q} placeholder="Search name, email, team" className={`${inputClass} mt-0 w-64`} />
+              <input name="q" defaultValue={q} placeholder="Search name, email, team, university" className={`${inputClass} mt-0 w-64`} />
               <button type="submit" className="rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                 Search
               </button>
             </form>
+            <a
+              href={`/admin/certificates/export?${new URLSearchParams({ source: current, kind, ...(q && { q }), ...(sent && { sent }) })}`}
+              title="CSV of this list with each certificate link. Creates links for anyone who doesn't have one yet (nothing is emailed)."
+              className="inline-flex items-center gap-2 rounded-xl bg-grad-blue px-4 py-2 text-sm font-semibold text-white"
+            >
+              <Download className="h-4 w-4" aria-hidden />
+              Export with links
+            </a>
           </div>
           <p className="mb-3 text-xs text-slate-500">
             Sending the <strong>{CERTIFICATE_KINDS[kind].label}</strong> certificate. A person can get one of each type (e.g. Participation and Achievement for a winning team).
