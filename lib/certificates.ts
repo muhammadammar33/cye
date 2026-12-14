@@ -401,3 +401,11 @@ export async function cancelledCompetitionCertificates(competition: string) {
 export async function markCertificateViewed(id: number) {
   await requireDb().update(s.certificates).set({ viewedAt: new Date() }).where(and(eq(s.certificates.id, id), sql`${s.certificates.viewedAt} is null`));
 }
+
+/** Search text for a certificate row: "comsats" also finds rows that only say "CUI" (COMSATS University Islamabad). */
+export function certificateSearchMatches(q: string, values: string[]) {
+  if (!q) return true;
+  const text = values.join(" ").toLowerCase();
+  if (text.includes(q)) return true;
+  return q === "comsats" && /\bcui\b/.test(text);
+}

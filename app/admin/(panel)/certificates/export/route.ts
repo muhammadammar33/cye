@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { requireAdmin } from "@/lib/auth";
 import { isCertificateKind, type CertificateKind } from "@/lib/certificateKinds";
-import { candidatesFor, defaultKind, issueCertificates, parseSource, sourceParam } from "@/lib/certificates";
+import { candidatesFor, certificateSearchMatches, defaultKind, issueCertificates, parseSource, sourceParam } from "@/lib/certificates";
 
 const cell = (value: unknown) => {
   const text = value === null || value === undefined ? "" : String(value);
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
   const rows = people
     .map((p) => ({ p, c: certs.get(p.key) }))
     .filter(({ c }) => (sent === "yes" ? c?.emailedAt : sent === "no" ? !c?.emailedAt : true))
-    .filter(({ p, c }) => !q || [p.name, p.email, p.line, p.detail, c?.name ?? ""].some((v) => v.toLowerCase().includes(q)));
+    .filter(({ p, c }) => certificateSearchMatches(q, [p.name, p.email, p.line, p.detail, c?.name ?? ""]));
 
   const header = ["name on certificate", "email", "line under the name", "details", "status", "certificate link", "emailed", "opened"];
   const lines = rows.map(({ p, c }) => [

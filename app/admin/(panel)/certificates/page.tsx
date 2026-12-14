@@ -17,6 +17,7 @@ import {
   parseSource,
   sourceLabel,
   cancelledCompetitionCertificates,
+  certificateSearchMatches,
   sourceParam,
   volunteerSourceCounts,
 } from "@/lib/certificates";
@@ -65,7 +66,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
     unsent = total - sentCount;
     rows = all
       .filter((r) => (sent === "yes" ? r.cert?.emailedAt : sent === "no" ? !r.cert?.emailedAt : true))
-      .filter((r) => !q || [r.name, r.email, r.line, r.detail, r.cert?.name ?? ""].some((v) => v.toLowerCase().includes(q)));
+      .filter((r) => certificateSearchMatches(q, [r.name, r.email, r.line, r.detail, r.cert?.name ?? ""]));
   }
 
   return (
