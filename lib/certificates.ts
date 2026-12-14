@@ -94,7 +94,37 @@ export type Candidate = {
   /** Shown in the admin list only: team, institution, match result... */
   detail: string;
   status: string;
+  /** University or college, as typed at registration (for the university filter). */
+  institution?: string | null;
 };
+
+/** Folds an institution name like the Submissions filter: "COMSATS", " comsats " and "Comsats." count as one. */
+export const institutionFold = (v: string | null | undefined) =>
+  String(v ?? "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/[\s.,]+$/, "")
+    .toLowerCase();
+
+/** The universities in a certificate list, each labelled with its most common spelling, for the university filter. */
+export function institutionOptionsFor(people: Candidate[]) {
+  const groups = new Map<string, Map<string, number>>();
+  for (const p of people) {
+    const key = institutionFold(p.institution);
+    if (!key) continue;
+    const spellings = groups.get(key) ?? new Map<string, number>();
+    const label = p.institution!.trim().replace(/\s+/g, " ");
+    spellings.set(label, (spellings.get(label) ?? 0) + 1);
+    groups.set(key, spellings);
+  }
+  return [...groups.entries()]
+    .map(([key, spellings]) => ({
+      key,
+      label: [...spellings.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0],
+      count: [...spellings.values()].reduce((a, b) => a + b, 0),
+    }))
+    .sort((a, b) => a.key.localeCompare(b.key));
+}
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const ACTIVE = notInArray(s.submissions.status, ["rejected", "archived"]);
@@ -188,6 +218,7 @@ export async function candidatesFor(src: CertSource): Promise<Candidate[]> {
           email,
           line,
           detail: [team ? `Team ${team}` : `Reg. #${sub.id}`, str(m.institution)].filter(Boolean).join(" · "),
+          institution: str(m.institution) || sub.institution,
           status: sub.status,
         });
       }
@@ -205,6 +236,7 @@ export async function candidatesFor(src: CertSource): Promise<Candidate[]> {
     email: sub.email.trim().toLowerCase(),
     line: formLine(src.type, sub.subject, (sub.data ?? {}) as Record<string, unknown>),
     detail: [sub.institution, src.type === "project" || src.type === "startup" ? sub.subject : null].filter(Boolean).join(" · "),
+    institution: sub.institution,
     status: sub.status,
   }));
 }
@@ -269,6 +301,7 @@ async function volunteerCandidates(): Promise<(Candidate & { team: string | null
     email: e.email,
     line: volunteerLine(e.team),
     detail: [volunteerTeam(e.team)?.name ?? e.team, e.registration?.institution].filter(Boolean).join(" · "),
+    institution: e.registration?.institution ?? null,
     status: RESULT[e.kind],
     team: e.team as string | null,
   }));
@@ -287,6 +320,7 @@ async function volunteerCandidates(): Promise<(Candidate & { team: string | null
             : "Late list · not in volunteer registrations";
       return {
         key: p.key,
+        institution: reg?.institution ?? null,
         name: reg?.name.trim() || p.name,
         email: reg?.email.trim().toLowerCase() || p.givenEmail,
         line: volunteerLine(p.team, reg?.role),

@@ -1,6 +1,7 @@
 import { Award, Download } from "lucide-react";
 import { AddCertificatePerson } from "@/components/admin/AddCertificatePerson";
 import { CertificateTable, type CertRow } from "@/components/admin/CertificateTable";
+import { UniversityFilter } from "@/components/admin/SubmissionFilters";
 import { PageHeader } from "@/components/admin/StatusBadge";
 import { inputClass } from "@/components/admin/ui";
 import { TYPE_NAMES } from "@/lib/admin/labels";
@@ -18,6 +19,8 @@ import {
   sourceLabel,
   cancelledCompetitionCertificates,
   certificateSearchMatches,
+  institutionFold,
+  institutionOptionsFor,
   sourceParam,
   volunteerSourceCounts,
 } from "@/lib/certificates";
@@ -32,12 +35,16 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
   const kind: CertificateKind = isCertificateKind(one(params.kind)) ? (one(params.kind) as CertificateKind) : src ? defaultKind(src) : "participation";
   const q = one(params.q).slice(0, 100).toLowerCase();
   const sent = one(params.sent);
+  const uni = [...new Set((Array.isArray(params.uni) ? params.uni : params.uni ? [params.uni] : []).map((u) => u.trim().toLowerCase()).filter(Boolean))].slice(0, 200);
 
   const [competitions, forms, volunteers, passGroups] = await Promise.all([competitionSources(), formSourceCounts(), volunteerSourceCounts(), passSourceCounts()]);
   const cancelled = src?.kind === "competition" ? await cancelledCompetitionCertificates(src.competition) : [];
 
   const link = (over: Record<string, string>) => {
-    const sp = new URLSearchParams({ ...(src && { source: sourceParam(src) }), ...(kind && { kind }), ...(q && { q }), ...(sent && { sent }), ...over });
+    const { uni: uniOver, ...rest } = over;
+    const sp = new URLSearchParams({ ...(src && { source: sourceParam(src) }), ...(kind && { kind }), ...(q && { q }), ...(sent && { sent }), ...rest });
+    // Picking another list ("uni" set to "") clears the university filter; tabs and filters keep it.
+    if (uniOver === undefined) for (const u of uni) sp.append("uni", u);
     for (const [k, v] of [...sp]) if (!v) sp.delete(k);
     return `/admin/certificates?${sp}`;
   };
@@ -46,6 +53,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
   const current = src ? sourceParam(src) : "";
 
   let rows: CertRow[] = [];
+  let universities: ReturnType<typeof institutionOptionsFor> = [];
   let total = 0;
   let sentCount = 0;
   let viewed = 0;
@@ -66,7 +74,9 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
     unsent = total - sentCount;
     rows = all
       .filter((r) => (sent === "yes" ? r.cert?.emailedAt : sent === "no" ? !r.cert?.emailedAt : true))
+      .filter((r) => !uni.length || uni.includes(institutionFold(r.institution)))
       .filter((r) => certificateSearchMatches(q, [r.name, r.email, r.line, r.detail, r.cert?.name ?? ""]));
+    universities = institutionOptionsFor(people);
   }
 
   return (
@@ -80,11 +90,11 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
         <div>
           <p className="mb-2 text-xs font-bold uppercase tracking-widest text-slate-500">Winners (Certificates of Achievement)</p>
           <div className="flex flex-wrap gap-2">
-            <a href={link({ source: "winners", kind: "", q: "", sent: "" })} className={chip(current === "winners")}>
+            <a href={link({ source: "winners", kind: "", q: "", sent: "", uni: "" })} className={chip(current === "winners")}>
               All winners
             </a>
             {winnerCompetitions().map((c) => (
-              <a key={c.slug} href={link({ source: `winners:${c.slug}`, kind: "", q: "", sent: "" })} className={chip(current === `winners:${c.slug}`)}>
+              <a key={c.slug} href={link({ source: `winners:${c.slug}`, kind: "", q: "", sent: "", uni: "" })} className={chip(current === `winners:${c.slug}`)}>
                 {c.name}
               </a>
             ))}
@@ -94,7 +104,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
           <p className="mb-2 text-xs font-bold uppercase tracking-widest text-slate-500">Competitions (payment verified)</p>
           <div className="flex flex-wrap gap-2">
             {competitions.map((c) => (
-              <a key={c.competition} href={link({ source: `competition:${c.competition}`, kind: "", q: "", sent: "" })} className={chip(current === `competition:${c.competition}`)}>
+              <a key={c.competition} href={link({ source: `competition:${c.competition}`, kind: "", q: "", sent: "", uni: "" })} className={chip(current === `competition:${c.competition}`)}>
                 {c.competition} <span className="opacity-70">({c.people})</span>
               </a>
             ))}
@@ -105,7 +115,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
           <p className="mb-2 text-xs font-bold uppercase tracking-widest text-slate-500">Core team &amp; focal persons (from their passes)</p>
           <div className="flex flex-wrap gap-2">
             {(Object.keys(PASS_GROUPS) as (keyof typeof PASS_GROUPS)[]).map((g) => (
-              <a key={g} href={link({ source: `pass:${g}`, kind: "", q: "", sent: "" })} className={chip(current === `pass:${g}`)}>
+              <a key={g} href={link({ source: `pass:${g}`, kind: "", q: "", sent: "", uni: "" })} className={chip(current === `pass:${g}`)}>
                 {PASS_GROUPS[g]} <span className="opacity-70">({passGroups[g]})</span>
               </a>
             ))}
@@ -114,11 +124,11 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
         <div>
           <p className="mb-2 text-xs font-bold uppercase tracking-widest text-slate-500">Volunteers (from the attendance forms)</p>
           <div className="flex flex-wrap gap-2">
-            <a href={link({ source: "volunteer", kind: "", q: "", sent: "" })} className={chip(current === "volunteer")}>
+            <a href={link({ source: "volunteer", kind: "", q: "", sent: "", uni: "" })} className={chip(current === "volunteer")}>
               All volunteers <span className="opacity-70">({volunteers.total})</span>
             </a>
             {volunteers.teams.map((t) => (
-              <a key={t.slug} href={link({ source: `volunteer:${t.slug}`, kind: "", q: "", sent: "" })} className={chip(current === `volunteer:${t.slug}`)}>
+              <a key={t.slug} href={link({ source: `volunteer:${t.slug}`, kind: "", q: "", sent: "", uni: "" })} className={chip(current === `volunteer:${t.slug}`)}>
                 {t.name.replace(/^Volunteer /, "")} <span className="opacity-70">({t.n})</span>
               </a>
             ))}
@@ -128,7 +138,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
           <p className="mb-2 text-xs font-bold uppercase tracking-widest text-slate-500">Other registrations</p>
           <div className="flex flex-wrap gap-2">
             {CERT_FORM_TYPES.map((t) => (
-              <a key={t} href={link({ source: `form:${t}`, kind: "", q: "", sent: "" })} className={chip(current === `form:${t}`)}>
+              <a key={t} href={link({ source: `form:${t}`, kind: "", q: "", sent: "", uni: "" })} className={chip(current === `form:${t}`)}>
                 {TYPE_NAMES[t]} <span className="opacity-70">({forms[t] ?? 0})</span>
               </a>
             ))}
@@ -185,13 +195,18 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
               <input type="hidden" name="source" value={current} />
               <input type="hidden" name="kind" value={kind} />
               {sent ? <input type="hidden" name="sent" value={sent} /> : null}
+              {universities.length ? (
+                <div className="w-64 [&>div>button]:mt-0">
+                  <UniversityFilter key={uni.join("|")} options={universities} selected={uni} />
+                </div>
+              ) : null}
               <input name="q" defaultValue={q} placeholder="Search name, email, team, university" className={`${inputClass} mt-0 w-64`} />
               <button type="submit" className="rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                 Search
               </button>
             </form>
             <a
-              href={`/admin/certificates/export?${new URLSearchParams({ source: current, kind, ...(q && { q }), ...(sent && { sent }) })}`}
+              href={`/admin/certificates/export?${new URLSearchParams([["source", current], ["kind", kind], ...(q ? [["q", q]] : []), ...(sent ? [["sent", sent]] : []), ...uni.map((u) => ["uni", u])])}`}
               title="CSV of this list with each certificate link. Creates links for anyone who doesn't have one yet (nothing is emailed)."
               className="inline-flex items-center gap-2 rounded-xl bg-grad-blue px-4 py-2 text-sm font-semibold text-white"
             >
