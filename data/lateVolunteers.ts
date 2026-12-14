@@ -3,7 +3,8 @@
  * volunteer registration form by email (where given) or name; see lib/lateVolunteers.ts. They appear in
  * Admin > Volunteer attendance and in Admin > Certificates > Volunteers. Repeats in the original list were removed.
  */
-export const LATE_VOLUNTEERS: { name: string; email?: string }[] = [
+/** `line`, when given, replaces the usual "Volunteer · <team> Team" line under the name. */
+export const LATE_VOLUNTEERS: { name: string; email?: string; line?: string }[] = [
   { name: "Ayesha Riasat", email: "ar2650881@gmail.com" },
   { name: "Asif Ali" },
   { name: "Maryam Asif" },
@@ -91,4 +92,12 @@ export const LATE_VOLUNTEERS: { name: string; email?: string }[] = [
   { name: "Himna Saeed", email: "hamna1saeed@gmail.com" },
   // Sent on 8 Dec 2026.
   { name: "Abdullah Kiyani" },
+  // Volunteer Core Team, sent on 12 Dec 2026.
+  { name: "Tauseef Ali Khan", email: "tauseefak31@gmail.com", line: "Volunteer · Core Team" },
+  { name: "Hassan Ahmad", email: "hassan87691@gmail.com", line: "Volunteer · Core Team" },
+  { name: "Safiullah Tunio", email: "tuniosafiullah3@gmail.com", line: "Volunteer · Core Team" },
+  { name: "Fazle Azam Khan", email: "fazleazam.khan@gmail.com", line: "Volunteer · Core Team" },
+  { name: "Jameel Akram", email: "jameelakram804@gmail.com", line: "Volunteer · Core Team" },
+  { name: "Muhammad Tausiq Gilani", email: "shagiinfinix@gmail.com", line: "Volunteer · Core Team" },
+  { name: "Muhammad Attique ur Rahman Mughal", email: "attique85726@gmail.com", line: "Volunteer · Core Team" },
 ];

@@ -350,7 +350,7 @@ async function volunteerCandidates(): Promise<(Candidate & { team: string | null
         institution: reg?.institution ?? null,
         name: reg?.name.trim() || p.name,
         email: reg?.email.trim().toLowerCase() || p.givenEmail,
-        line: volunteerLine(p.team, reg?.role),
+        line: p.line ?? volunteerLine(p.team, reg?.role),
         detail,
         status: p.status === "registered" ? "Registered" : p.status === "check" ? "Check the name, then add the email with Edit" : "Not registered: add the email with Edit",
         team: p.team,
