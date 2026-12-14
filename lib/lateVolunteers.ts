@@ -7,6 +7,8 @@ export type LateStatus = "registered" | "check" | "not_registered" | "submitted"
 export type LateVolunteer = {
   key: string;
   name: string;
+  /** Line under the name given in the list, if any. */
+  line?: string;
   /** Email given in the list, if any. */
   givenEmail: string;
   status: LateStatus;
@@ -68,7 +70,7 @@ export function matchLateVolunteers(regs: Registration[], attendance: MatchedEnt
     const submitted =
       (registration && attendedRegs.has(registration.id)) || (givenEmail && attendedEmails.has(givenEmail)) || attendedNames.has(compact(p.name));
     const status: LateStatus = submitted ? "submitted" : registration ? "registered" : candidates.length ? "check" : "not_registered";
-    return { key: `late:${slug(p.name)}`, name: p.name, givenEmail, status, registration, via, candidates, team: lateTeamForRole(registration?.role ?? null) };
+    return { key: `late:${slug(p.name)}`, name: p.name, line: p.line, givenEmail, status, registration, via, candidates, team: lateTeamForRole(registration?.role ?? null) };
   });
 }
 
