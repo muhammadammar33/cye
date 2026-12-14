@@ -1,6 +1,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { and, asc, eq, inArray, isNull, like, notInArray, sql } from "drizzle-orm";
+import { LATE_PARTICIPANTS } from "@/data/lateParticipants";
 import { FOCAL_PERSONS, MEMBERSHIP_ORGS, VOLUNTEER_TEAMS, volunteerTeam } from "@/data/event";
 import { TYPE_NAMES } from "@/lib/admin/labels";
 import { CERTIFICATE_KINDS, type CertificateKind } from "@/lib/certificateKinds";
@@ -223,7 +224,7 @@ export async function candidatesFor(src: CertSource): Promise<Candidate[]> {
         });
       }
     }
-    return out;
+    return [...out, ...lateParticipantCandidates(src.competition)];
   }
   const subs = await db
     .select()
@@ -238,6 +239,25 @@ export async function candidatesFor(src: CertSource): Promise<Candidate[]> {
     detail: [sub.institution, src.type === "project" || src.type === "startup" ? sub.subject : null].filter(Boolean).join(" · "),
     institution: sub.institution,
     status: sub.status,
+  }));
+}
+
+const lateSlug = (v: string) =>
+  v
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+/** The late list (data/lateParticipants.ts) for one competition, as certificate candidates. */
+function lateParticipantCandidates(competition: string): Candidate[] {
+  return LATE_PARTICIPANTS.filter((p) => p.competition === competition).map((p) => ({
+    key: `late:comp:${lateSlug(competition)}:${lateSlug(p.name)}`,
+    name: p.name,
+    email: (p.email ?? "").trim().toLowerCase(),
+    line: competition,
+    detail: ["Late list", p.institution, p.detail].filter(Boolean).join(" · "),
+    institution: p.institution ?? null,
+    status: p.email ? "Late list" : "Late list: add the email with Edit",
   }));
 }
 
@@ -258,7 +278,9 @@ export async function competitionSources() {
     .from(s.submissions)
     .where(and(eq(s.submissions.type, "competition"), ACTIVE, PAID))
     .groupBy(s.submissions.subject);
-  return rows.filter((r) => r.competition).sort((a, b) => a.competition!.localeCompare(b.competition!)) as { competition: string; people: number }[];
+  const counts = new Map(rows.filter((r) => r.competition).map((r) => [r.competition!, r.people]));
+  for (const p of LATE_PARTICIPANTS) counts.set(p.competition, (counts.get(p.competition) ?? 0) + 1);
+  return [...counts.entries()].map(([competition, people]) => ({ competition, people })).sort((a, b) => a.competition.localeCompare(b.competition));
 }
 
 export async function formSourceCounts() {
