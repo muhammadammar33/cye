@@ -100,4 +100,8 @@ export const LATE_VOLUNTEERS: { name: string; email?: string; line?: string }[] 
   { name: "Jameel Akram", email: "jameelakram804@gmail.com", line: "Volunteer · Core Team" },
   { name: "Muhammad Tausiq Gilani", email: "shagiinfinix@gmail.com", line: "Volunteer · Core Team" },
   { name: "Muhammad Attique ur Rahman Mughal", email: "attique85726@gmail.com", line: "Volunteer · Core Team" },
+  { name: "Laiba Rizwan", email: "laibarizwan775@gmail.com" },
+  { name: "Farwa Rehman", email: "farwarehman070@gmail.com" },
+  { name: "Nimra Sajid", email: "chnimrayy@gmail.com" },
+  { name: "Alisha Batool", email: "katnisss126@gmail.com" },
 ];
