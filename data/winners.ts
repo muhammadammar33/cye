@@ -19,6 +19,8 @@ export type Winner = {
   institution?: RegExp;
   /** Matched against project submissions (Project Exhibition) rather than competition registrations. */
   project?: boolean;
+  /** The exact people who get this place's certificate, overriding the matched team's member list. */
+  people?: { name: string; email: string }[];
 };
 
 const w = (competition: string, match: RegExp, position: Winner["position"], names: string[], extra: Partial<Winner> = {}): Winner => ({ competition, match, position, names, ...extra });
@@ -68,7 +70,15 @@ export const WINNERS: Winner[] = [
   w("Capture The Flag", CTF, 2, ["Samran Ahmad"]),
   w("Capture The Flag", CTF, 3, ["Muhammad Tallat"]),
 
-  w("AI Challenge", AI, 1, ["Muhammad Qasim"]),
+  w("AI Challenge", AI, 1, ["Muhammad Qasim", "Muhammad Abdul Moiz", "Muhammad Ahmed", "Sabeena Karam"], {
+    team: "Sinister",
+    people: [
+      { name: "Muhammad Qasim", email: "mohammadqasim962@gmail.com" },
+      { name: "Muhammad Abdul Moiz", email: "a.moiz3gr8@gmail.com" },
+      { name: "Muhammad Ahmed", email: "ahmedsindhu6715@gmail.com" },
+      { name: "Sabeena Karam", email: "sabeenakaram569@gmail.com" },
+    ],
+  }),
   w("AI Challenge", AI, 2, ["Obaid Ur Rehman"]),
   w("AI Challenge", AI, 3, ["Hassan Ali Waqar"]),
 

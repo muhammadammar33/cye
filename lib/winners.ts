@@ -58,7 +58,7 @@ function lineFor(winner: Winner, sub: Submission | null) {
   // Arts and Speech winners are labelled by the category they actually entered.
   const label =
     cat && winner.category && cat !== winner.category ? (/speech/i.test(winner.competition) ? `${cat} Speech` : cat) : winner.competition;
-  const team = sub && !winner.project ? String(data(sub).team ?? "").trim() : sub && winner.project ? (sub.subject ?? "") : "";
+  const team = (sub && !winner.project ? String(data(sub).team ?? "").trim() : sub && winner.project ? (sub.subject ?? "") : "") || (winner.people && winner.team ? `Team ${winner.team}` : "");
   return [winner.position ? `${ordinal(winner.position)} Position` : null, label, team || null].filter(Boolean).join(" · ");
 }
 
@@ -77,7 +77,24 @@ export async function winnerPeople(slug = ""): Promise<WinnerPerson[]> {
     const line = lineFor(winner, found?.sub ?? null);
     const place = winner.position ? `${ordinal(winner.position)} · ${winner.competition}` : `${winner.competition} (position to confirm)`;
     const status = winner.position ? `Matched by ${found?.by}` : "Position to confirm: edit the line";
-    if (found && !winner.project) {
+    if (winner.people?.length) {
+      // The organisers named exactly who placed: use them, whatever the registration's member list says.
+      for (const p of winner.people) {
+        const email = p.email.trim().toLowerCase();
+        const key = `win:${found?.sub.id ?? `listed:${winnerSlug(winner.competition)}`}:${email}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({
+          key,
+          name: p.name,
+          email,
+          line,
+          detail: found ? `${place} · Reg. #${found.sub.id}` : place,
+          status: found ? `Listed by organisers (registration matched by ${found.by})` : "Listed by organisers",
+          competition: winner.competition,
+        });
+      }
+    } else if (found && !winner.project) {
       for (const m of members(found.sub)) {
         const email = String(m.email ?? "").trim().toLowerCase();
         const name = String(m.name ?? "").trim();
