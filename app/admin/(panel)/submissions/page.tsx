@@ -5,7 +5,7 @@ import { bulkSetPreEvent, bulkSetStatus } from "@/app/admin/actions";
 import { formatDate, PageHeader, StatusBadge } from "@/components/admin/StatusBadge";
 import { inputClass, SubmitButton } from "@/components/admin/ui";
 import { PAYMENT_STATUSES, PRE_EVENT_LABELS, PRE_EVENT_RESULTS, STATUS_LABELS, TYPE_NAMES } from "@/lib/admin/labels";
-import { competitionOptions, couponOptions, filterQuery, institutionOptions, parseFilters, whereFor } from "@/lib/admin/submissionQuery";
+import { competitionOptions, couponOptions, filterQuery, institutionOptions, membershipOptions, parseFilters, whereFor } from "@/lib/admin/submissionQuery";
 import { GenderSelect, PaymentSelect, PreEventSelect, UniversityFilter } from "@/components/admin/SubmissionFilters";
 import { SelectAllCheckbox, SelectAllMatching } from "@/components/admin/BulkSelect";
 import { GENDERS } from "@/data/event";
@@ -20,14 +20,17 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
   const page = Math.max(1, Number(params.page) || 1);
   const db = requireDb();
   const where = whereFor(filters);
-  const [rows, [{ total }], universities, preEventComps, competitions, coupons] = await Promise.all([
+  const showMembership = filters.type === "membership" || Boolean(filters.org);
+  const [rows, [{ total }], universities, preEventComps, competitions, coupons, memberships] = await Promise.all([
     db.select().from(s.submissions).where(where).orderBy(desc(s.submissions.createdAt)).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE),
     db.select({ total: count() }).from(s.submissions).where(where),
     institutionOptions(filters.type),
     db.select({ name: s.competitions.name }).from(s.competitions).where(eq(s.competitions.preEvent, true)),
     competitionOptions(),
     couponOptions(),
+    showMembership ? membershipOptions() : Promise.resolve([]),
   ]);
+  const membershipTotal = memberships.reduce((n, m) => n + m.count, 0);
   const couponTotal = coupons.reduce((n, c) => n + c.count, 0);
   // Competitions that shortlist at campus pre-events show a Pre-event column picker.
   const preEvent = new Set(preEventComps.map((c) => c.name));
@@ -36,7 +39,7 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
   return (
     <>
       <PageHeader
-        title={filters.coupon ? (filters.coupon === "any" ? "Coupon registrations" : `Coupon ${filters.coupon}`) : (filters.comp ?? (filters.type ? TYPE_NAMES[filters.type] : "All submissions"))}
+        title={filters.org ? `Memberships · ${filters.org}` : filters.coupon ? (filters.coupon === "any" ? "Coupon registrations" : `Coupon ${filters.coupon}`) : (filters.comp ?? (filters.type ? TYPE_NAMES[filters.type] : "All submissions"))}
         description={`${total.toLocaleString()} result${total === 1 ? "" : "s"}`}
         actions={
           <a href={`/admin/submissions/export${filterQuery(filters)}`} className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
@@ -45,6 +48,26 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
           </a>
         }
       />
+
+      {showMembership ? (
+        <nav className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Membership registrations by organization">
+          {[{ name: undefined as string | undefined, label: "All memberships", count: membershipTotal }, ...memberships.map((m) => ({ name: m.name as string | undefined, label: m.name, count: m.count }))].map((card) => {
+            const active = filters.org === card.name;
+            return (
+              <Link
+                key={card.label}
+                href={`/admin/submissions${filterQuery({ ...filters, type: "membership", org: card.name })}`}
+                aria-current={active ? "page" : undefined}
+                className={`rounded-2xl border p-4 shadow-sm transition ${active ? "border-cye-orange bg-orange-50" : "border-slate-200 bg-white hover:border-cye-orange/50"}`}
+              >
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">{card.label}</p>
+                <p className="mt-1 font-heading text-3xl font-extrabold text-cye-blue">{card.count.toLocaleString()}</p>
+                <p className="text-xs text-slate-500">registration{card.count === 1 ? "" : "s"}</p>
+              </Link>
+            );
+          })}
+        </nav>
+      ) : null}
 
       <form className="mb-4 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-5">
         <select name="type" defaultValue={filters.type ?? ""} className={inputClass} aria-label="Form">
@@ -55,6 +78,16 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
             </option>
           ))}
         </select>
+        {showMembership ? (
+          <select name="org" defaultValue={filters.org ?? ""} className={inputClass} aria-label="Membership organization">
+            <option value="">Any organization ({membershipTotal})</option>
+            {memberships.map((m) => (
+              <option key={m.name} value={m.name}>
+                {m.name} ({m.count})
+              </option>
+            ))}
+          </select>
+        ) : null}
         <select name="comp" defaultValue={filters.comp ?? ""} className={inputClass} aria-label="Competition">
           <option value="">Any competition</option>
           {competitions.map((c) => (
